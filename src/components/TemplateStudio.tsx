@@ -341,22 +341,47 @@ git push origin main`;
             </button>
             <button
               type="button"
-              onClick={() => copyText(project.submittedRepoUrl, setCopiedUrl)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 whitespace-nowrap shrink-0"
+              onClick={() => {
+                onUpdateRepoUrl(canonicalFileUrl);
+                copyText(canonicalFileUrl, setCopiedUrl);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 whitespace-nowrap shrink-0"
             >
               {copiedUrl ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-emerald-700" />
-                  Copied
+                  <Check className="w-3.5 h-3.5" />
+                  Copied Direct File URL
                 </>
               ) : (
                 <>
                   <Copy className="w-3.5 h-3.5" />
-                  Copy URL
+                  Copy Direct File URL
                 </>
               )}
             </button>
           </div>
+
+          {/* Explicit warning if user pasted only the repository homepage instead of the direct file URL */}
+          {validation.hasValidGithubUrl && !validation.hasTemplatePath && (
+            <div className="p-3 bg-amber-50 border border-amber-300 rounded-md flex flex-wrap items-center justify-between gap-2 text-xs text-amber-950">
+              <span>
+                This points to the repository page, not{' '}
+                <strong className="font-mono">user-story.md</strong>. Submit the
+                direct file URL so reviewers can read the template and Gherkin
+                criteria immediately:
+                <span className="block mt-1 font-mono text-[11px] text-amber-900 break-all">
+                  {canonicalFileUrl}
+                </span>
+              </span>
+              <button
+                type="button"
+                onClick={handleUseCanonicalUrl}
+                className="px-3 py-1.5 text-xs font-semibold text-white bg-amber-800 rounded hover:bg-amber-900 whitespace-nowrap shrink-0"
+              >
+                Use Direct File URL
+              </button>
+            </div>
+          )}
 
           {/* Static URL Format Checks */}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
@@ -397,7 +422,7 @@ git push origin main`;
             >
               {validation.hasTemplatePath
                 ? 'Direct link to .github/ISSUE_TEMPLATE/user-story.md'
-                : 'Link directly to .github/ISSUE_TEMPLATE/user-story.md (not just repo root)'}
+                : 'Must link directly to /blob/main/.github/ISSUE_TEMPLATE/user-story.md'}
             </span>
           </div>
 

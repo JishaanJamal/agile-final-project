@@ -47,9 +47,23 @@ export const SubmissionAuditView: React.FC<SubmissionAuditViewProps> = ({
 
   const exportedCount = Object.keys(project.exportedProofs).length;
 
+  const directUserStoryUrl = (() => {
+    const raw = project.submittedRepoUrl.trim();
+    if (/\/blob\/[^/]+\/\.github\/ISSUE_TEMPLATE\/user-story\.md$/i.test(raw)) {
+      return raw;
+    }
+    const m = raw.match(
+      /^https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:\/(?:blob|tree)\/([^/]+))?(?:\/.*)?$/i
+    );
+    if (m) {
+      return `https://github.com/${m[1]}/${m[2]}/blob/${m[3] || 'main'}/.github/ISSUE_TEMPLATE/user-story.md`;
+    }
+    return `https://github.com/${project.githubUsername}/${project.repoName}/blob/main/.github/ISSUE_TEMPLATE/user-story.md`;
+  })();
+
   const handleCopyUrl = async () => {
     try {
-      await navigator.clipboard.writeText(project.submittedRepoUrl);
+      await navigator.clipboard.writeText(directUserStoryUrl);
       setCopiedTask3Url(true);
       setTimeout(() => setCopiedTask3Url(false), 1800);
     } catch {
@@ -196,9 +210,20 @@ export const SubmissionAuditView: React.FC<SubmissionAuditViewProps> = ({
                         )}
                       </td>
                       <td className="py-3.5 px-4 align-top">
-                        <span className="font-mono text-xs text-slate-800 break-all">
-                          {filename}
-                        </span>
+                        {task.deliveryType === 'url' ? (
+                          <a
+                            href={directUserStoryUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-mono text-[11px] text-blue-700 hover:underline break-all"
+                          >
+                            {directUserStoryUrl}
+                          </a>
+                        ) : (
+                          <span className="font-mono text-xs text-slate-800 break-all">
+                            {filename}
+                          </span>
+                        )}
                         {exported && (
                           <p className="mt-1 text-[11px] text-emerald-700 font-medium">
                             Exported {exported.filename}
@@ -265,7 +290,7 @@ export const SubmissionAuditView: React.FC<SubmissionAuditViewProps> = ({
                               ) : (
                                 <>
                                   <Copy className="w-3 h-3" />
-                                  Copy URL
+                                  Copy File URL
                                 </>
                               )}
                             </button>
