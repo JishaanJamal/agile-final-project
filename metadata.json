@@ -1,0 +1,6 @@
+{
+  "name": "Agile Kanban Submission Studio",
+  "description": "Interactive Agile Kanban board, Gherkin user-story template validator, sprint burndown chart, and 9-task assignment screenshot exporter.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

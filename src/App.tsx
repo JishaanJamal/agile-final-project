@@ -1,0 +1,645 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  CheckCircle2,
+  ClipboardCheck,
+  FileCode2,
+  Kanban,
+  Menu,
+  SlidersHorizontal,
+  TrendingDown,
+  X,
+} from 'lucide-react';
+import { BurndownView } from './components/BurndownView';
+import { KanbanBoard } from './components/KanbanBoard';
+import { StoryDrawer } from './components/StoryDrawer';
+import { SubmissionAuditView } from './components/SubmissionAuditView';
+import { TemplateStudio } from './components/TemplateStudio';
+import { WorkspaceSettingsModal } from './components/WorkspaceSettingsModal';
+import {
+  AVATAR_ASSET_PATH,
+  createDefaultProjectState,
+} from './data/defaultProject';
+import {
+  ColumnId,
+  ExportFormat,
+  ProjectState,
+  TaskLens,
+  UserStory,
+  WorkspaceView,
+} from './types/agile';
+import {
+  exportBurndownScreenshot,
+  exportKanbanBoardScreenshot,
+} from './utils/exportScreenshots';
+import { auditProjectRubric } from './utils/rubricAudit';
+
+const STORAGE_KEY = 'agile-kanban-submission-studio-v1';
+
+function loadInitialProject(): ProjectState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createDefaultProjectState();
+    const parsed = JSON.parse(raw) as ProjectState;
+    if (!parsed || !Array.isArray(parsed.stories) || !parsed.sprint) {
+      return createDefaultProjectState();
+    }
+    const isOldDefault =
+      parsed.displayName === 'Alex Rivera' &&
+      parsed.githubUsername === 'alex-rivera';
+
+    const normalizedStories = isOldDefault
+      ? parsed.stories.map((s) => ({
+          ...s,
+          assignee: s.assignee === 'alex-rivera' ? 'jamal-ahmed' : s.assignee,
+        }))
+      : parsed.stories;
+
+    return {
+      ...parsed,
+      displayName: isOldDefault ? 'Jamal Ahmed' : parsed.displayName,
+      githubUsername: isOldDefault ? 'jamal-ahmed' : parsed.githubUsername,
+      submittedRepoUrl: isOldDefault
+        ? parsed.submittedRepoUrl.replace('/alex-rivera/', '/jamal-ahmed/')
+        : parsed.submittedRepoUrl,
+      stories: normalizedStories,
+      avatarUrl: parsed.avatarUrl || AVATAR_ASSET_PATH,
+      exportedProofs: parsed.exportedProofs ?? {},
+    };
+  } catch {
+    return createDefaultProjectState();
+  }
+}
+
+const NAV_ITEMS: {
+  id: WorkspaceView;
+  label: string;
+  subtitle: string;
+  icon: React.FC<{ className?: string }>;
+}[] = [
+  {
+    id: 'board',
+    label: 'Kanban Board',
+    subtitle: 'Tasks 1, 2, 4, 5, 6, 7, 8',
+    icon: Kanban,
+  },
+  {
+    id: 'template',
+    label: 'Issue Template',
+    subtitle: 'Task 3 · user-story.md',
+    icon: FileCode2,
+  },
+  {
+    id: 'burndown',
+    label: 'Burndown Chart',
+    subtitle: 'Task 9 · Sprint Progress',
+    icon: TrendingDown,
+  },
+  {
+    id: 'audit',
+    label: 'Submission Audit',
+    subtitle: 'All 9 Tasks · 20 pts',
+    icon: ClipboardCheck,
+  },
+];
+
+const VIEW_LABELS: Record<WorkspaceView, string> = {
+  board: 'Kanban Board',
+  template: 'Issue Template',
+  burndown: 'Burndown Chart',
+  audit: 'Submission Audit',
+};
+
+export default function App() {
+  const [project, setProject] = useState<ProjectState>(loadInitialProject);
+  const [activeView, setActiveView] = useState<WorkspaceView>('board');
+  const [activeLens, setActiveLens] = useState<TaskLens>('none');
+  const [selectedStory, setSelectedStory] = useState<UserStory | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [screenshotMode, setScreenshotMode] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(project));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [project]);
+
+  const audit = useMemo(() => auditProjectRubric(project), [project]);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    window.setTimeout(() => {
+      setToastMessage((prev) => (prev === msg ? null : prev));
+    }, 3200);
+  };
+
+  const handleMoveStory = (storyId: string, targetColumn: ColumnId) => {
+    setProject((prev) => ({
+      ...prev,
+      stories: prev.stories.map((s) =>
+        s.id === storyId
+          ? {
+              ...s,
+              column: targetColumn,
+              completedDay:
+                targetColumn === 'done'
+                  ? s.completedDay ?? prev.sprint.currentDay
+                  : undefined,
+            }
+          : s
+      ),
+    }));
+  };
+
+  const handleSaveStory = (updated: UserStory) => {
+    setProject((prev) => {
+      const exists = prev.stories.some((s) => s.id === updated.id);
+      return {
+        ...prev,
+        stories: exists
+          ? prev.stories.map((s) => (s.id === updated.id ? updated : s))
+          : [...prev.stories, updated],
+      };
+    });
+    showToast(`Saved story #${updated.number}`);
+  };
+
+  const handleDeleteStory = (storyId: string) => {
+    setProject((prev) => ({
+      ...prev,
+      stories: prev.stories.filter((s) => s.id !== storyId),
+    }));
+    showToast('Story removed from board');
+  };
+
+  const handleCreateStory = (defaultColumn: ColumnId = 'product-backlog') => {
+    const nextNumber =
+      project.stories.reduce((max, s) => Math.max(max, s.number), 0) + 1;
+    const draftStory: UserStory = {
+      id: `story-${Date.now()}`,
+      number: nextNumber,
+      title: '',
+      column: defaultColumn,
+      labels: ['enhancement'],
+      estimate: 3,
+      sprint: project.sprint.title,
+      assignee: project.githubUsername,
+      role: 'user',
+      need: '',
+      benefit: '',
+      acceptanceCriteria: [{ given: '', when: '', then: '' }],
+      completedDay:
+        defaultColumn === 'done' ? project.sprint.currentDay : undefined,
+    };
+    setSelectedStory(draftStory);
+  };
+
+  const handleAssignAllToUser = () => {
+    setProject((prev) => ({
+      ...prev,
+      stories: prev.stories.map((s) => ({
+        ...s,
+        assignee: prev.githubUsername,
+      })),
+    }));
+    showToast(`Assigned all stories to @${project.githubUsername}`);
+  };
+
+  const handleAssignAllToSprint = () => {
+    setProject((prev) => ({
+      ...prev,
+      stories: prev.stories.map((s) => ({
+        ...s,
+        sprint: prev.sprint.title,
+      })),
+    }));
+    showToast(`Linked all stories to "${project.sprint.title}"`);
+  };
+
+  const handleSaveSettings = (updates: {
+    displayName: string;
+    githubUsername: string;
+    repoName: string;
+    sprintTitle: string;
+    startDate: string;
+    endDate: string;
+    durationDays: number;
+    currentDay: number;
+    syncStoriesToNewValues: boolean;
+  }) => {
+    setProject((prev) => {
+      const nextStories = updates.syncStoriesToNewValues
+        ? prev.stories.map((s) => ({
+            ...s,
+            assignee:
+              s.assignee === prev.githubUsername
+                ? updates.githubUsername
+                : s.assignee,
+            sprint:
+              s.sprint === prev.sprint.title ? updates.sprintTitle : s.sprint,
+          }))
+        : prev.stories;
+
+      const nextUrl = updates.syncStoriesToNewValues
+        ? `https://github.com/${updates.githubUsername}/${updates.repoName}/blob/main/.github/ISSUE_TEMPLATE/user-story.md`
+        : prev.submittedRepoUrl;
+
+      return {
+        ...prev,
+        displayName: updates.displayName,
+        githubUsername: updates.githubUsername,
+        repoName: updates.repoName,
+        submittedRepoUrl: nextUrl,
+        sprint: {
+          title: updates.sprintTitle,
+          startDate: updates.startDate,
+          endDate: updates.endDate,
+          durationDays: updates.durationDays,
+          currentDay: updates.currentDay,
+        },
+        stories: nextStories,
+      };
+    });
+    showToast('Updated sprint and GitHub profile');
+  };
+
+  const handleResetDefault = () => {
+    setProject(createDefaultProjectState());
+    setActiveLens('none');
+    showToast('Restored default compliant project');
+  };
+
+  const recordExport = (
+    taskNumber: number,
+    filename: string,
+    format: ExportFormat
+  ) => {
+    setProject((prev) => ({
+      ...prev,
+      exportedProofs: {
+        ...prev.exportedProofs,
+        [taskNumber]: {
+          filename,
+          format,
+          exportedAt: new Date().toISOString(),
+        },
+      },
+    }));
+  };
+
+  const handleExportTaskScreenshot = async (
+    taskNumber: number,
+    baseName: string,
+    lens: TaskLens | undefined,
+    format: ExportFormat
+  ) => {
+    setSelectedStory(null);
+    try {
+      const filename =
+        taskNumber === 9
+          ? await exportBurndownScreenshot(project, format)
+          : await exportKanbanBoardScreenshot(
+              project,
+              baseName,
+              lens ?? 'none',
+              format
+            );
+      recordExport(taskNumber, filename, format);
+      showToast(`Downloaded ${filename}`);
+    } catch {
+      showToast('Export failed — try Full Board View for manual capture');
+    }
+  };
+
+  const handleExportAllScreenshots = async (format: ExportFormat) => {
+    const screenshotTasks = audit.tasks.filter(
+      (t) => t.deliveryType === 'screenshot' && t.screenshotBaseName
+    );
+
+    for (const task of screenshotTasks) {
+      await handleExportTaskScreenshot(
+        task.taskNumber,
+        task.screenshotBaseName!,
+        task.lens,
+        format
+      );
+      await new Promise((resolve) => setTimeout(resolve, 260));
+    }
+    showToast(`Exported all 8 assignment screenshots (.${format})`);
+  };
+
+  const handleInspectTask = (view: WorkspaceView, lens?: TaskLens) => {
+    setActiveView(view);
+    if (view === 'board') {
+      setActiveLens(lens ?? 'none');
+    }
+    setScreenshotMode(false);
+    setMobileMenuOpen(false);
+  };
+
+  return (
+    <div className="h-screen w-screen overflow-hidden flex bg-slate-50 text-slate-900">
+      {/* Desktop Sidebar (Hidden in Clean Screenshot Mode) */}
+      {!screenshotMode && (
+        <aside className="hidden md:flex flex-col w-64 shrink-0 bg-white border-r border-slate-200">
+          {/* Brand */}
+          <div className="h-14 px-5 flex items-center border-b border-slate-200">
+            <span className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap truncate">
+              Agile Submission Studio
+            </span>
+          </div>
+
+          {/* Primary Navigation */}
+          <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Workspace navigation">
+            {NAV_ITEMS.map((item) => {
+              const Icon = item.icon;
+              const isActive = activeView === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveView(item.id)}
+                  className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-md text-left transition-colors ${
+                    isActive
+                      ? 'bg-slate-900 text-white'
+                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon
+                    className={`w-4 h-4 mt-0.5 shrink-0 ${
+                      isActive ? 'text-white' : 'text-slate-400'
+                    }`}
+                  />
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold leading-tight">
+                      {item.label}
+                    </div>
+                    <div
+                      className={`mt-0.5 text-[11px] truncate ${
+                        isActive ? 'text-slate-300' : 'text-slate-500'
+                      }`}
+                    >
+                      {item.subtitle}
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Compact Live Rubric Summary */}
+          <div className="p-4 border-t border-slate-200 bg-slate-50/70 space-y-3">
+            <div className="flex items-baseline justify-between">
+              <span className="text-xs font-medium text-slate-600">
+                Rubric Readiness
+              </span>
+              <span className="font-mono text-xs font-semibold tabular-nums text-slate-900">
+                {audit.earnedPoints} / {audit.totalPoints} pts
+              </span>
+            </div>
+            <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+              <div
+                className="h-full bg-blue-700 transition-all duration-200"
+                style={{
+                  width: `${Math.round((audit.earnedPoints / audit.totalPoints) * 100)}%`,
+                }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+              <span>{audit.passedTasks} of 9 tasks passing</span>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(true)}
+                className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-blue-700"
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                Configure
+              </button>
+            </div>
+          </div>
+        </aside>
+      )}
+
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && !screenshotMode && (
+        <div className="fixed inset-0 z-50 md:hidden flex">
+          <div
+            className="fixed inset-0 bg-slate-900/40"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <aside className="relative z-10 w-64 max-w-[80vw] bg-white h-full border-r border-slate-200 flex flex-col">
+            <div className="h-14 px-4 flex items-center justify-between border-b border-slate-200">
+              <span className="text-sm font-bold tracking-tight text-slate-900">
+                Agile Submission Studio
+              </span>
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(false)}
+                aria-label="Close navigation"
+                className="p-1.5 text-slate-500 hover:text-slate-900"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <nav className="flex-1 px-3 py-4 space-y-1">
+              {NAV_ITEMS.map((item) => {
+                const Icon = item.icon;
+                const isActive = activeView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveView(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-md text-left text-xs font-semibold ${
+                      isActive
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-700 hover:bg-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </aside>
+        </div>
+      )}
+
+      {/* Main Content Column */}
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
+        {/* Top Bar Contract */}
+        {!screenshotMode ? (
+          <header className="h-14 shrink-0 bg-white border-b border-slate-200 px-6 flex items-center justify-between gap-8">
+            <div className="flex items-center gap-3 min-w-0">
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                aria-label="Open menu"
+                className="md:hidden p-1.5 -ml-1.5 text-slate-600 hover:text-slate-900"
+              >
+                <Menu className="w-5 h-5" />
+              </button>
+              <nav
+                aria-label="Breadcrumb"
+                className="flex items-center gap-2 text-sm min-w-0"
+              >
+                <span className="font-mono text-xs text-slate-500 truncate">
+                  {project.repoName}
+                </span>
+                <span className="text-slate-300" aria-hidden="true">
+                  /
+                </span>
+                <span className="font-semibold text-slate-900 whitespace-nowrap">
+                  {VIEW_LABELS[activeView]}
+                </span>
+              </nav>
+            </div>
+
+            <div className="text-sm font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
+              Jamal Ahmed
+            </div>
+
+            <div className="flex items-center gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setActiveView('audit')}
+                className="px-3.5 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+              >
+                Review & Export ({audit.earnedPoints}/{audit.totalPoints} pts)
+              </button>
+            </div>
+          </header>
+        ) : (
+          <header className="h-11 shrink-0 bg-white border-b border-slate-200 px-6 flex items-center justify-center">
+            <span className="text-sm font-semibold tracking-tight text-slate-900 whitespace-nowrap">
+              Jamal Ahmed
+            </span>
+          </header>
+        )}
+
+        {/* Active View Viewport */}
+        <main className="flex-1 min-h-0 overflow-hidden">
+          {activeView === 'board' && (
+            <KanbanBoard
+              project={project}
+              activeLens={activeLens}
+              onChangeLens={(lens) => {
+                setSelectedStory(null);
+                setActiveLens(lens);
+              }}
+              onSelectStory={setSelectedStory}
+              onCreateStory={handleCreateStory}
+              onMoveStory={handleMoveStory}
+              onExportScreenshot={handleExportTaskScreenshot}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onAssignAllToUser={handleAssignAllToUser}
+              onAssignAllToSprint={handleAssignAllToSprint}
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => {
+                setSelectedStory(null);
+                setScreenshotMode((v) => !v);
+              }}
+            />
+          )}
+
+          {activeView === 'template' && (
+            <TemplateStudio
+              project={project}
+              onUpdateTemplate={(userStoryTemplate) =>
+                setProject((prev) => ({ ...prev, userStoryTemplate }))
+              }
+              onUpdateRepoUrl={(submittedRepoUrl) =>
+                setProject((prev) => ({ ...prev, submittedRepoUrl }))
+              }
+            />
+          )}
+
+          {activeView === 'burndown' && (
+            <BurndownView
+              project={project}
+              onUpdateStoryCompletedDay={(storyId, day) =>
+                setProject((prev) => ({
+                  ...prev,
+                  stories: prev.stories.map((s) =>
+                    s.id === storyId ? { ...s, completedDay: day } : s
+                  ),
+                }))
+              }
+              onUpdateCurrentDay={(day) =>
+                setProject((prev) => ({
+                  ...prev,
+                  sprint: { ...prev.sprint, currentDay: day },
+                }))
+              }
+              onExportBurndown={(format) =>
+                handleExportTaskScreenshot(
+                  9,
+                  '09-burndown-chart',
+                  undefined,
+                  format
+                )
+              }
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
+            />
+          )}
+
+          {activeView === 'audit' && (
+            <SubmissionAuditView
+              project={project}
+              tasks={audit.tasks}
+              earnedPoints={audit.earnedPoints}
+              totalPoints={audit.totalPoints}
+              passedTasks={audit.passedTasks}
+              onInspectTask={handleInspectTask}
+              onExportTaskScreenshot={handleExportTaskScreenshot}
+              onExportAllScreenshots={handleExportAllScreenshots}
+            />
+          )}
+        </main>
+
+        {/* Bottom Copyright Footer on Every Page */}
+        <footer className="shrink-0 bg-white border-t border-slate-200 px-6 py-2.5 text-center text-xs text-slate-500">
+          @ All rights reserved to Jamal Ahmed (jamal.ahmed2@gmail.com).
+        </footer>
+      </div>
+
+      {/* Story Detail & Edit Drawer */}
+      <StoryDrawer
+        story={selectedStory}
+        project={project}
+        onClose={() => setSelectedStory(null)}
+        onSave={handleSaveStory}
+        onDelete={handleDeleteStory}
+      />
+
+      {/* Sprint & GitHub Profile Settings Modal */}
+      <WorkspaceSettingsModal
+        isOpen={settingsOpen}
+        project={project}
+        onClose={() => setSettingsOpen(false)}
+        onSave={handleSaveSettings}
+        onResetDefault={handleResetDefault}
+      />
+
+      {/* Quiet Toast Feedback */}
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 flex items-center gap-2 px-4 py-2.5 bg-slate-900 text-white text-xs font-medium rounded-md shadow-lg"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+    </div>
+  );
+}
