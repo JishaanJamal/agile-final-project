@@ -91,13 +91,15 @@ labels: enhancement
 assignees: ""
 ---
 
+## User Story
+
 **As a** [role]
 **I need** [function]
 **So that** [benefit]
 
 ### Details and Assumptions
-* [document what you know]
-* [list any technical or business constraints]
+* [Document what you know about this requirement]
+* [List any technical, security, or business assumptions]
 
 ### Acceptance Criteria
 

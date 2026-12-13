@@ -470,6 +470,90 @@ git push origin main`;
           </div>
         </section>
 
+        {/* Always-Visible Repository Listing & Auditable File Summary */}
+        <section className="bg-white border border-slate-200 rounded-lg overflow-hidden">
+          <div className="px-5 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 font-mono text-xs text-slate-900">
+              <FolderGit2 className="w-4 h-4 text-blue-700 shrink-0" />
+              <span className="font-bold">agile-final-project</span>
+              <span className="text-slate-400">/</span>
+              <span className="font-semibold text-blue-800">.github/ISSUE_TEMPLATE</span>
+              <span className="text-slate-400">/</span>
+              <span className="font-semibold text-slate-900">user-story.md</span>
+            </div>
+            <a
+              href={
+                validation.hasValidGithubUrl
+                  ? project.submittedRepoUrl
+                  : canonicalFileUrl
+              }
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-blue-700 hover:underline break-all"
+            >
+              {project.submittedRepoUrl}
+              <ExternalLink className="w-3 h-3 shrink-0" />
+            </a>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-200 text-xs">
+            {/* Column 1: Visible Folder Listing */}
+            <div className="p-4 space-y-2">
+              <p className="font-semibold text-slate-900">
+                Repository Listing (agile-final-project)
+              </p>
+              <div className="font-mono text-[11px] text-slate-700 space-y-1 bg-slate-50 p-2.5 rounded border border-slate-200">
+                <div>agile-final-project/</div>
+                <div className="pl-3 text-blue-800 font-semibold">
+                  └── .github/
+                </div>
+                <div className="pl-7 text-blue-800 font-semibold">
+                  └── ISSUE_TEMPLATE/
+                </div>
+                <div className="pl-11 text-emerald-800 font-semibold">
+                  └── user-story.md
+                </div>
+              </div>
+            </div>
+
+            {/* Column 2: User Story Clause Preview */}
+            <div className="p-4 space-y-2">
+              <p className="font-semibold text-slate-900">
+                User Story Template (As a · I need · So that)
+              </p>
+              <div className="bg-slate-50 p-2.5 rounded border border-slate-200 text-slate-800 space-y-1 font-mono text-[11px] leading-relaxed">
+                <div>
+                  <strong className="text-slate-950">As a</strong> [role]
+                </div>
+                <div>
+                  <strong className="text-slate-950">I need</strong> [function]
+                </div>
+                <div>
+                  <strong className="text-slate-950">So that</strong> [benefit]
+                </div>
+              </div>
+            </div>
+
+            {/* Column 3: Gherkin Acceptance Criteria Preview */}
+            <div className="p-4 space-y-2">
+              <p className="font-semibold text-slate-900">
+                Acceptance Criteria (Gherkin Syntax)
+              </p>
+              <div className="bg-slate-50 p-2.5 rounded border border-slate-200 text-slate-800 space-y-1 font-mono text-[11px] leading-relaxed">
+                <div>
+                  <strong className="text-blue-800">Given</strong> [some context]
+                </div>
+                <div>
+                  <strong className="text-blue-800">When</strong> [certain action is taken]
+                </div>
+                <div>
+                  <strong className="text-blue-800">Then</strong> [the outcome of action is observed]
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         {/* Two-column Editor + Live Rubric Audit & Auditable Preview */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Markdown Editor */}

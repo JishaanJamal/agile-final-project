@@ -347,8 +347,8 @@ export default function App() {
         <aside className="hidden md:flex flex-col w-64 shrink-0 bg-white border-r border-slate-200">
           {/* Brand */}
           <div className="h-14 px-5 flex items-center border-b border-slate-200">
-            <span className="text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap truncate">
-              Agile Submission Studio
+            <span className="font-mono text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap truncate">
+              {project.repoName}
             </span>
           </div>
 
