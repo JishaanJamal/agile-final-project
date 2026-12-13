@@ -6,6 +6,7 @@ import {
   Kanban,
   Menu,
   SlidersHorizontal,
+  Tag,
   TrendingDown,
   X,
 } from 'lucide-react';
@@ -356,36 +357,84 @@ export default function App() {
           <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Workspace navigation">
             {NAV_ITEMS.map((item) => {
               const Icon = item.icon;
-              const isActive = activeView === item.id;
+              const isActive =
+                item.id === 'board'
+                  ? activeView === 'board' && activeLens !== 'task-2'
+                  : activeView === item.id;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveView(item.id)}
-                  className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-md text-left transition-colors ${
-                    isActive
-                      ? 'bg-slate-900 text-white'
-                      : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon
-                    className={`w-4 h-4 mt-0.5 shrink-0 ${
-                      isActive ? 'text-white' : 'text-slate-400'
+                <React.Fragment key={item.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedStory(null);
+                      setActiveView(item.id);
+                      if (item.id === 'board' && activeLens === 'task-2') {
+                        setActiveLens('none');
+                      }
+                    }}
+                    className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-md text-left transition-colors ${
+                      isActive
+                        ? 'bg-slate-900 text-white'
+                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                     }`}
-                  />
-                  <div className="min-w-0">
-                    <div className="text-xs font-semibold leading-tight">
-                      {item.label}
+                  >
+                    <Icon
+                      className={`w-4 h-4 mt-0.5 shrink-0 ${
+                        isActive ? 'text-white' : 'text-slate-400'
+                      }`}
+                    />
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold leading-tight">
+                        {item.label}
+                      </div>
+                      <div
+                        className={`mt-0.5 text-[11px] truncate ${
+                          isActive ? 'text-slate-300' : 'text-slate-500'
+                        }`}
+                      >
+                        {item.subtitle}
+                      </div>
                     </div>
-                    <div
-                      className={`mt-0.5 text-[11px] truncate ${
-                        isActive ? 'text-slate-300' : 'text-slate-500'
+                  </button>
+
+                  {item.id === 'board' && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedStory(null);
+                        setActiveView('board');
+                        setActiveLens('task-2');
+                      }}
+                      className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-md text-left transition-colors ${
+                        activeView === 'board' && activeLens === 'task-2'
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
                       }`}
                     >
-                      {item.subtitle}
-                    </div>
-                  </div>
-                </button>
+                      <Tag
+                        className={`w-4 h-4 mt-0.5 shrink-0 ${
+                          activeView === 'board' && activeLens === 'task-2'
+                            ? 'text-white'
+                            : 'text-slate-400'
+                        }`}
+                      />
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold leading-tight">
+                          Product Backlog
+                        </div>
+                        <div
+                          className={`mt-0.5 text-[11px] truncate ${
+                            activeView === 'board' && activeLens === 'task-2'
+                              ? 'text-slate-300'
+                              : 'text-slate-500'
+                          }`}
+                        >
+                          Task 2 · All 5 Columns Labeled
+                        </div>
+                      </div>
+                    </button>
+                  )}
+                </React.Fragment>
               );
             })}
           </nav>
@@ -497,7 +546,9 @@ export default function App() {
                   /
                 </span>
                 <span className="font-semibold text-slate-900 whitespace-nowrap">
-                  {VIEW_LABELS[activeView]}
+                  {activeView === 'board' && activeLens === 'task-2'
+                    ? 'Product Backlog (All Labels)'
+                    : VIEW_LABELS[activeView]}
                 </span>
               </nav>
             </div>

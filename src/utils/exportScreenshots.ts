@@ -238,18 +238,27 @@ export async function exportKanbanBoardScreenshot(
   );
   const activeEstimated = activeStories.filter((s) => (s.estimate ?? 0) > 0).length;
 
-  ctx.fillStyle = '#F1F5F9';
+  const perColLabelSummary = KANBAN_COLUMNS.map((c) => {
+    const cStories = project.stories.filter((s) => s.column === c.id);
+    const cLabeled = cStories.filter((s) => s.labels.length > 0).length;
+    return `${c.title}: ${cLabeled}/${cStories.length} labeled`;
+  }).join('  ·  ');
+
+  ctx.fillStyle = lens === 'task-2' ? '#EFF6FF' : '#F1F5F9';
   ctx.fillRect(0, headerHeight, width, auditStripHeight);
-  ctx.strokeStyle = '#E2E8F0';
+  ctx.strokeStyle = lens === 'task-2' ? '#93C5FD' : '#E2E8F0';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, headerHeight + auditStripHeight);
   ctx.lineTo(width, headerHeight + auditStripHeight);
   ctx.stroke();
 
-  ctx.fillStyle = '#1E293B';
+  ctx.fillStyle = lens === 'task-2' ? '#1E3A8A' : '#1E293B';
   ctx.font = '600 12px "Plus Jakarta Sans", -apple-system, sans-serif';
-  const summaryText = `Full Board Summary:  5/5 Columns  ·  ${labeledCount}/${project.stories.length} Stories Labeled  ·  ${activeEstimated}/${activeStories.length} In Progress & Done Estimated  ·  ${sprintedCount}/${project.stories.length} Assigned to ${project.sprint.title}  ·  ${assignedCount}/${project.stories.length} Assigned to @${project.githubUsername}`;
+  const summaryText =
+    lens === 'task-2'
+      ? `02-product-backlog (All 5 Columns Labeled · ${labeledCount}/${project.stories.length}):  ${perColLabelSummary}`
+      : `Full Board Summary:  5/5 Columns  ·  ${labeledCount}/${project.stories.length} Stories Labeled  ·  ${activeEstimated}/${activeStories.length} In Progress & Done Estimated  ·  ${sprintedCount}/${project.stories.length} Assigned to ${project.sprint.title}  ·  ${assignedCount}/${project.stories.length} Assigned to @${project.githubUsername}`;
   ctx.fillText(summaryText, 28, headerHeight + 25);
 
   // 5 Columns Grid — ALL 5 columns completely inside canvas with balanced spacing
@@ -261,11 +270,13 @@ export async function exportKanbanBoardScreenshot(
     const colX = marginX + colIndex * (colWidth + colGap);
     const colY = boardTop;
     const colStories = project.stories.filter((s) => s.column === col.id);
+    const colLabeled = colStories.filter((s) => s.labels.length > 0).length;
     const colPts = colStories.reduce((s, x) => s + (x.estimate ?? 0), 0);
 
     const highlightCol =
-      (lens === 'task-6' || lens === 'task-8') &&
-      (col.id === 'in-progress' || col.id === 'done');
+      lens === 'task-2' ||
+      ((lens === 'task-6' || lens === 'task-8') &&
+        (col.id === 'in-progress' || col.id === 'done'));
 
     // Column Trough
     drawRoundedRect(ctx, colX, colY, colWidth, colHeight, 8);
@@ -280,10 +291,12 @@ export async function exportKanbanBoardScreenshot(
     ctx.font = '700 14.5px "Plus Jakarta Sans", -apple-system, sans-serif';
     ctx.fillText(col.title, colX + 14, colY + 25);
 
-    ctx.fillStyle = '#475569';
-    ctx.font = '500 12px "JetBrains Mono", monospace';
+    ctx.fillStyle = lens === 'task-2' ? '#15803D' : '#475569';
+    ctx.font = '600 11.5px "JetBrains Mono", monospace';
     ctx.fillText(
-      `${colStories.length} stories · ${colPts} pts`,
+      lens === 'task-2'
+        ? `${colLabeled}/${colStories.length} labeled · ${colPts} pts`
+        : `${colStories.length} stories · ${colPts} pts`,
       colX + 14,
       colY + 45
     );

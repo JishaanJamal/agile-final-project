@@ -60,10 +60,10 @@ const LENS_OPTIONS: {
   },
   {
     id: 'task-2',
-    label: 'Task 2: Labels',
+    label: 'Product Backlog (All Labels)',
     taskNumber: 2,
     baseName: '02-product-backlog',
-    hint: 'Task 2 (2 pts): Every story across all 5 columns shows its labels clearly.',
+    hint: 'Task 2 (2 pts): Story-details panel closed — full 5-column board with every story label visible.',
   },
   {
     id: 'task-4',
@@ -451,6 +451,41 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         </div>
       )}
 
+      {/* Dedicated Product Backlog (All Labels) Audit Strip — visible even in Full Board View */}
+      {activeLens === 'task-2' && (
+        <div className="px-4 xl:px-5 py-2 bg-blue-50 border-b border-blue-200 flex flex-wrap items-center justify-between gap-2 text-xs text-blue-950">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="font-mono font-bold text-blue-800">
+              02-product-backlog
+            </span>
+            <span className="text-blue-300" aria-hidden="true">
+              |
+            </span>
+            {KANBAN_COLUMNS.map((col) => {
+              const cStories = project.stories.filter((s) => s.column === col.id);
+              const cLabeled = cStories.filter((s) => s.labels.length > 0).length;
+              return (
+                <span key={col.id} className="tabular-nums">
+                  <strong>{col.title}:</strong>{' '}
+                  <span
+                    className={
+                      cLabeled === cStories.length
+                        ? 'text-emerald-800 font-semibold'
+                        : 'text-red-700 font-semibold'
+                    }
+                  >
+                    {cLabeled}/{cStories.length} labeled
+                  </span>
+                </span>
+              );
+            })}
+          </div>
+          <span className="font-mono text-[11px] font-semibold text-blue-900">
+            All 5 columns visible · Details panel closed
+          </span>
+        </div>
+      )}
+
       {/* 5-Column Full-Fit Kanban Viewport — ALL 5 columns visible side-by-side with zero horizontal or vertical clipping */}
       <div className="flex-1 overflow-y-auto overflow-x-auto p-3 xl:p-4 kanban-scroll bg-slate-50/70">
         <div className="grid grid-cols-1 md:grid-cols-5 gap-2.5 xl:gap-3 w-full items-start">
@@ -458,14 +493,18 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             const colStories = filteredStories.filter(
               (s) => s.column === col.id
             );
+            const colLabeledCount = colStories.filter(
+              (s) => s.labels.length > 0
+            ).length;
             const colPoints = colStories.reduce(
               (sum, s) => sum + (s.estimate ?? 0),
               0
             );
             const isDropTarget = dragOverColumn === col.id;
             const highlightColumnForTask6Or8 =
-              (activeLens === 'task-6' || activeLens === 'task-8') &&
-              (col.id === 'in-progress' || col.id === 'done');
+              activeLens === 'task-2' ||
+              ((activeLens === 'task-6' || activeLens === 'task-8') &&
+                (col.id === 'in-progress' || col.id === 'done'));
 
             return (
               <section
@@ -489,7 +528,13 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       {col.title}
                     </h2>
                     <div className="flex items-center gap-1 text-[11px] text-slate-600 tabular-nums">
-                      <span>{colStories.length} stories</span>
+                      {activeLens === 'task-2' ? (
+                        <span className="font-mono font-semibold text-emerald-700">
+                          {colLabeledCount}/{colStories.length} labeled
+                        </span>
+                      ) : (
+                        <span>{colStories.length} stories</span>
+                      )}
                       <span aria-hidden="true">·</span>
                       <span className="font-mono font-medium">{colPoints} pts</span>
                     </div>

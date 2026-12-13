@@ -24,7 +24,9 @@ export function validateUserStoryTemplate(
       normalizedUrl
     );
   const hasTemplatePath =
-    normalizedUrl.includes('.github/ISSUE_TEMPLATE/user-story.md');
+    /\/blob\/[^/]+\/\.github\/ISSUE_TEMPLATE\/user-story\.md$/i.test(
+      normalizedUrl
+    );
 
   const hasAsA = /\bas\s+a\b/i.test(template);
   const hasINeed = /\bi\s+need\b/i.test(template);

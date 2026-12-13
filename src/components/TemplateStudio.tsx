@@ -168,7 +168,21 @@ git push origin main`;
         return;
       }
 
-      const repoJson = (await repoRes.json()) as { default_branch?: string };
+      const repoJson = (await repoRes.json()) as {
+        default_branch?: string;
+        private?: boolean;
+        visibility?: string;
+      };
+      if (repoJson.private === true) {
+        setLiveAudit({
+          status: 'error',
+          checkedUrl: project.submittedRepoUrl,
+          repoPublic: false,
+          fileFound: false,
+          errorMessage: `Repository "${parsed.owner}/${parsed.repo}" is currently Private. Change its visibility to Public in GitHub Settings before submitting.`,
+        });
+        return;
+      }
       const defaultBranch = repoJson.default_branch || parsed.branch || 'main';
 
       // 2. Check .github/ISSUE_TEMPLATE/user-story.md exists in the live repo
@@ -406,6 +420,17 @@ git push origin main`;
                   <ExternalLink className="w-3.5 h-3.5" />
                   Create .github/ISSUE_TEMPLATE/user-story.md on GitHub
                 </a>
+                {liveAudit.repoPublic === false && parsedRepo && (
+                  <a
+                    href={`https://github.com/${parsedRepo.owner}/${parsedRepo.repo}/settings`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-900 bg-white border border-red-300 rounded hover:bg-red-100"
+                  >
+                    <ExternalLink className="w-3.5 h-3.5" />
+                    Make Repo Public on GitHub
+                  </a>
+                )}
                 <button
                   type="button"
                   onClick={() =>
