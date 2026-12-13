@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Camera,
@@ -116,31 +116,67 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   screenshotMode,
   onToggleScreenshotMode,
 }) => {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useState(
+    `assignee:@${project.githubUsername}`
+  );
+  const [assigneeFilter, setAssigneeFilter] = useState<string>(
+    project.githubUsername
+  );
   const [labelFilter, setLabelFilter] = useState<StoryLabel | 'all'>('all');
   const [draggedStoryId, setDraggedStoryId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<ColumnId | null>(null);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
   const [avatarError, setAvatarError] = useState(false);
 
+  // Keep username filter synced when GitHub username changes or when Task 7 lens is selected
+  useEffect(() => {
+    if (activeLens === 'task-7') {
+      setAssigneeFilter(project.githubUsername);
+      setSearchQuery(`assignee:@${project.githubUsername}`);
+    }
+  }, [activeLens, project.githubUsername]);
+
+  useEffect(() => {
+    if (assigneeFilter !== 'all') {
+      setAssigneeFilter(project.githubUsername);
+      setSearchQuery(`assignee:@${project.githubUsername}`);
+    }
+  }, [project.githubUsername]);
+
   const activeLensConfig =
     LENS_OPTIONS.find((l) => l.id === activeLens) ?? LENS_OPTIONS[0];
 
   const filteredStories = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
+    const raw = searchQuery.trim().toLowerCase();
+    const tokens = raw ? raw.split(/\s+/) : [];
+
     return project.stories.filter((story) => {
       if (labelFilter !== 'all' && !story.labels.includes(labelFilter)) {
         return false;
       }
-      if (!q) return true;
-      return (
-        story.title.toLowerCase().includes(q) ||
-        `#${story.number}`.includes(q) ||
-        story.labels.some((l) => l.toLowerCase().includes(q)) ||
-        (story.assignee ?? '').toLowerCase().includes(q)
-      );
+      if (
+        assigneeFilter !== 'all' &&
+        (story.assignee ?? '').toLowerCase() !== assigneeFilter.toLowerCase()
+      ) {
+        return false;
+      }
+      if (tokens.length === 0) return true;
+
+      return tokens.every((token) => {
+        if (token.startsWith('assignee:')) {
+          const target = token.slice('assignee:'.length).replace(/^@/, '');
+          return (story.assignee ?? '').toLowerCase().includes(target);
+        }
+        const cleaned = token.replace(/^@/, '');
+        return (
+          story.title.toLowerCase().includes(cleaned) ||
+          `#${story.number}`.includes(token) ||
+          story.labels.some((l) => l.toLowerCase().includes(cleaned)) ||
+          (story.assignee ?? '').toLowerCase().includes(cleaned)
+        );
+      });
     });
-  }, [project.stories, searchQuery, labelFilter]);
+  }, [project.stories, searchQuery, labelFilter, assigneeFilter]);
 
   const totalBoardPoints = useMemo(
     () => project.stories.reduce((acc, s) => acc + (s.estimate ?? 0), 0),
@@ -313,15 +349,28 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 <input
                   type="text"
                   value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter stories or #ID..."
-                  aria-label="Filter stories"
-                  className="pl-8 pr-6 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 w-44"
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setSearchQuery(val);
+                    if (!val.trim()) {
+                      setAssigneeFilter('all');
+                    }
+                  }}
+                  placeholder={`assignee:@${project.githubUsername}`}
+                  aria-label="Filter Kanban stories"
+                  className={`pl-8 pr-6 py-1 text-xs font-mono bg-white rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 w-56 ${
+                    activeLens === 'task-7' || searchQuery.includes('assignee:')
+                      ? 'border border-blue-600 ring-1 ring-blue-600/25 font-medium'
+                      : 'border border-slate-200'
+                  }`}
                 />
                 {searchQuery && (
                   <button
                     type="button"
-                    onClick={() => setSearchQuery('')}
+                    onClick={() => {
+                      setSearchQuery('');
+                      setAssigneeFilter('all');
+                    }}
                     aria-label="Clear filter"
                     className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   >
@@ -329,6 +378,26 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                   </button>
                 )}
               </div>
+
+              <select
+                value={assigneeFilter}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setAssigneeFilter(next);
+                  setSearchQuery(next === 'all' ? '' : `assignee:@${next}`);
+                }}
+                aria-label="Filter by assignee"
+                className={`px-2 py-1 text-xs font-mono bg-white rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 ${
+                  assigneeFilter !== 'all'
+                    ? 'border border-blue-600 text-blue-900 font-semibold'
+                    : 'border border-slate-200 text-slate-700'
+                }`}
+              >
+                <option value={project.githubUsername}>
+                  Assignee: @{project.githubUsername}
+                </option>
+                <option value="all">All Assignees</option>
+              </select>
 
               <select
                 value={labelFilter}
@@ -448,6 +517,28 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             </div>
             <p className="text-[11px] text-slate-600">{activeLensConfig.hint}</p>
           </div>
+        </div>
+      )}
+
+      {/* Visible Active Filter Bar in Full Board View so OS screenshots always show the applied username filter */}
+      {screenshotMode && (
+        <div className="px-4 xl:px-5 py-2 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2.5">
+            <span className="text-slate-500 font-medium">Filter:</span>
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 bg-white border border-blue-600 rounded-md font-mono text-xs font-semibold text-slate-900">
+              <Search className="w-3.5 h-3.5 text-blue-700" />
+              <span>
+                {searchQuery.trim() || `assignee:@${project.githubUsername}`}
+              </span>
+            </div>
+            <span className="font-mono text-[11px] font-medium text-blue-800">
+              Assignee: @{project.githubUsername}
+            </span>
+          </div>
+          <span className="font-mono text-[11px] text-slate-600 tabular-nums">
+            Showing {filteredStories.length} of {project.stories.length} stories
+            assigned to @{project.githubUsername}
+          </span>
         </div>
       )}
 

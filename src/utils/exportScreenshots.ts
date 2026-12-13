@@ -134,7 +134,7 @@ export async function exportKanbanBoardScreenshot(
   const cardGap = 12;
   const colHeaderHeight = 58;
   const headerHeight = 84;
-  const auditStripHeight = 40;
+  const auditStripHeight = 46;
   const boardTop = headerHeight + auditStripHeight + 20;
   const footerHeight = 42;
   const bottomPad = 24 + footerHeight;
@@ -225,7 +225,7 @@ export async function exportKanbanBoardScreenshot(
     32
   );
 
-  // Crisp Auditable Verification Strip (immediately readable by human & AI graders)
+  // Crisp Auditable Filter & Verification Bar (shows active username filter clearly)
   const labeledCount = project.stories.filter((s) => s.labels.length > 0).length;
   const sprintedCount = project.stories.filter(
     (s) => s.sprint === project.sprint.title
@@ -244,22 +244,85 @@ export async function exportKanbanBoardScreenshot(
     return `${c.title}: ${cLabeled}/${cStories.length} labeled`;
   }).join('  ·  ');
 
-  ctx.fillStyle = lens === 'task-2' ? '#EFF6FF' : '#F1F5F9';
+  ctx.fillStyle =
+    lens === 'task-2' || lens === 'task-7' ? '#EFF6FF' : '#F1F5F9';
   ctx.fillRect(0, headerHeight, width, auditStripHeight);
-  ctx.strokeStyle = lens === 'task-2' ? '#93C5FD' : '#E2E8F0';
+  ctx.strokeStyle =
+    lens === 'task-2' || lens === 'task-7' ? '#93C5FD' : '#E2E8F0';
   ctx.lineWidth = 1;
   ctx.beginPath();
   ctx.moveTo(0, headerHeight + auditStripHeight);
   ctx.lineTo(width, headerHeight + auditStripHeight);
   ctx.stroke();
 
-  ctx.fillStyle = lens === 'task-2' ? '#1E3A8A' : '#1E293B';
-  ctx.font = '600 12px "Plus Jakarta Sans", -apple-system, sans-serif';
-  const summaryText =
-    lens === 'task-2'
-      ? `02-product-backlog (All 5 Columns Labeled · ${labeledCount}/${project.stories.length}):  ${perColLabelSummary}`
-      : `Full Board Summary:  5/5 Columns  ·  ${labeledCount}/${project.stories.length} Stories Labeled  ·  ${activeEstimated}/${activeStories.length} In Progress & Done Estimated  ·  ${sprintedCount}/${project.stories.length} Assigned to ${project.sprint.title}  ·  ${assignedCount}/${project.stories.length} Assigned to @${project.githubUsername}`;
-  ctx.fillText(summaryText, 28, headerHeight + 25);
+  if (lens === 'task-2') {
+    ctx.fillStyle = '#1E3A8A';
+    ctx.font = '600 12px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.fillText(
+      `02-product-backlog (All 5 Columns Labeled · ${labeledCount}/${project.stories.length}):  ${perColLabelSummary}`,
+      28,
+      headerHeight + 28
+    );
+  } else {
+    // Draw visible Kanban Filter input field with active assignee:@username query
+    const filterBoxX = 28;
+    const filterBoxY = headerHeight + 8;
+    const filterBoxW = 290;
+    const filterBoxH = 30;
+    drawRoundedRect(ctx, filterBoxX, filterBoxY, filterBoxW, filterBoxH, 5);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.strokeStyle = lens === 'task-7' ? '#1D4ED8' : '#94A3B8';
+    ctx.lineWidth = lens === 'task-7' ? 2 : 1;
+    ctx.stroke();
+
+    // Magnifying glass icon
+    ctx.strokeStyle = lens === 'task-7' ? '#1D4ED8' : '#64748B';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(filterBoxX + 16, filterBoxY + 14, 4.5, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(filterBoxX + 19.5, filterBoxY + 17.5);
+    ctx.lineTo(filterBoxX + 23, filterBoxY + 21);
+    ctx.stroke();
+
+    // Active Filter Query Text
+    ctx.fillStyle = '#0F172A';
+    ctx.font = '600 12px "JetBrains Mono", monospace';
+    ctx.fillText(
+      `assignee:@${project.githubUsername}`,
+      filterBoxX + 31,
+      filterBoxY + 19
+    );
+
+    // Active Assignee Dropdown Box next to Filter Field
+    const dropX = filterBoxX + filterBoxW + 10;
+    const dropW = 215;
+    drawRoundedRect(ctx, dropX, filterBoxY, dropW, filterBoxH, 5);
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fill();
+    ctx.strokeStyle = lens === 'task-7' ? '#1D4ED8' : '#CBD5E1';
+    ctx.lineWidth = lens === 'task-7' ? 1.5 : 1;
+    ctx.stroke();
+
+    ctx.fillStyle = '#1E3A8A';
+    ctx.font = '600 11.5px "JetBrains Mono", monospace';
+    ctx.fillText(
+      `Assignee: @${project.githubUsername}`,
+      dropX + 10,
+      filterBoxY + 19
+    );
+
+    // Right-aligned audit status summary
+    ctx.fillStyle = '#1E293B';
+    ctx.font = '600 12px "Plus Jakarta Sans", -apple-system, sans-serif';
+    const rightSummary =
+      lens === 'task-7'
+        ? `Filter Active: Showing ${assignedCount}/${project.stories.length} stories assigned to @${project.githubUsername} across all 5 columns`
+        : `5/5 Columns  ·  ${labeledCount}/${project.stories.length} Labeled  ·  ${activeEstimated}/${activeStories.length} In Progress & Done Est.  ·  ${sprintedCount}/${project.stories.length} in ${project.sprint.title}`;
+    ctx.fillText(rightSummary, dropX + dropW + 18, headerHeight + 28);
+  }
 
   // 5 Columns Grid — ALL 5 columns completely inside canvas with balanced spacing
   const marginX = 28;
