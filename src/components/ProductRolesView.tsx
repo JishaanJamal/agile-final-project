@@ -1,5 +1,14 @@
 import React, { useState } from 'react';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import {
+  BarChart3,
+  Cpu,
+  Maximize2,
+  MessageSquareQuote,
+  Minimize2,
+  Users,
+  HeartHandshake,
+  MessageCircle,
+} from 'lucide-react';
 import { ProjectState } from '../types/agile';
 
 interface ProductRolesViewProps {
@@ -454,6 +463,211 @@ export const ProductRolesView: React.FC<ProductRolesViewProps> = ({
                 </p>
               </div>
             </div>
+          </div>
+        </section>
+
+        {/* Section 3: PM First-Week Interview Question Showcase */}
+        <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+          <div className="px-6 py-5 border-b border-slate-200 bg-gradient-to-r from-slate-900 to-blue-950 text-white space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-sky-300">
+              <MessageSquareQuote className="w-3.5 h-3.5" />
+              Product Manager Interview Spotlight
+            </div>
+            <h2 className="text-base sm:text-lg font-semibold leading-snug">
+              Here&apos;s my new favorite interview question for product managers:
+              &ldquo;How would you spend your first week on the job here?&rdquo;
+            </h2>
+            <p className="text-xs text-slate-300">
+              And here are some of the answers I&apos;ve gotten:
+            </p>
+          </div>
+
+          <div className="p-6 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {[
+              {
+                pillar: 'Technical Depth',
+                day: 'Day 1',
+                icon: Cpu,
+                accent: 'bg-sky-50 text-sky-800 border-sky-200',
+                quote:
+                  '"Hunker down and study the platform and architecture."',
+                signal:
+                  'Signals curiosity about system constraints, debt, and API design before proposing solutions.',
+              },
+              {
+                pillar: 'Stakeholder Alignment',
+                day: 'Day 2',
+                icon: Users,
+                accent: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+                quote:
+                  '"Probably call a few meetings with the team and figure out who my stakeholders are."',
+                signal:
+                  'Clarifies decision rights, internal dependencies, and cross-team communication channels early.',
+              },
+              {
+                pillar: 'Team Relationships',
+                day: 'Day 3',
+                icon: HeartHandshake,
+                accent: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                quote:
+                  '"Build relationships with the developers and designers. Take them to lunch. Buy them a few beers."',
+                signal:
+                  'Invests in psychological safety and strong triad trust with Make partners (Dev & Design).',
+              },
+              {
+                pillar: 'Data & Analytics',
+                day: 'Day 4',
+                icon: BarChart3,
+                accent: 'bg-amber-50 text-amber-800 border-amber-200',
+                quote:
+                  '"Dig through the data. Start looking at what analytics are in place."',
+                signal:
+                  'Establishes quantitative baselines for funnel health, velocity, and product success metrics.',
+              },
+              {
+                pillar: 'Customer Discovery',
+                day: 'Day 5',
+                icon: MessageCircle,
+                accent: 'bg-violet-50 text-violet-800 border-violet-200',
+                quote:
+                  '"Talk to your best customers and ask them about what they like about the product."',
+                signal:
+                  'Surfaces core value propositions directly from power users to protect what already works.',
+              },
+            ].map((item) => {
+              const Icon = item.icon;
+              return (
+                <article
+                  key={item.day}
+                  className="rounded-xl border border-slate-200 bg-slate-50/40 p-4 flex flex-col gap-3 hover:border-blue-300 hover:bg-white transition-colors"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[11px] font-semibold ${item.accent}`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.pillar}
+                    </span>
+                    <span className="font-mono text-[10.5px] font-semibold text-slate-400">
+                      {item.day}
+                    </span>
+                  </div>
+                  <blockquote className="text-[13px] font-semibold text-slate-900 leading-relaxed flex-1">
+                    {item.quote}
+                  </blockquote>
+                  <p className="text-[11.5px] text-slate-600 leading-relaxed pt-2 border-t border-slate-200/70">
+                    {item.signal}
+                  </p>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* Section 4: MVP vs. Prototype vs. Proof of Concept vs. MMP */}
+        <section className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+          <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900">
+                MVP vs. Prototype vs. Proof of Concept vs. MMP
+              </h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                How validation evolves from technical feasibility to marketable
+                release for <span className="font-mono">{project.repoName}</span>.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold">
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700">
+                1. PoC
+              </span>
+              <span className="text-slate-300">→</span>
+              <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-800">
+                2. Prototype
+              </span>
+              <span className="text-slate-300">→</span>
+              <span className="px-2 py-0.5 rounded bg-blue-100 text-blue-800">
+                3. MVP
+              </span>
+              <span className="text-slate-300">→</span>
+              <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
+                4. MMP
+              </span>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse text-xs sm:text-[13px] min-w-[740px]">
+              <thead>
+                <tr className="bg-slate-50 border-b border-slate-200 text-slate-700 font-semibold text-xs">
+                  <th className="px-5 py-3 w-44">Stage</th>
+                  <th className="px-5 py-3">What it tests</th>
+                  <th className="px-5 py-3 w-56">Who usually sees it</th>
+                  <th className="px-5 py-3">Example</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {[
+                  {
+                    stage: 'Proof of concept',
+                    badge: 'bg-slate-100 text-slate-800 border-slate-200',
+                    tests: 'Whether an idea or technology is feasible',
+                    who: 'Internal teams or stakeholders',
+                    example: 'Testing whether an integration can work',
+                    projectFit: `Spike in ${project.repoName}: verifying persistent storage survives container restarts.`,
+                  },
+                  {
+                    stage: 'Prototype',
+                    badge: 'bg-sky-50 text-sky-800 border-sky-200',
+                    tests: 'How a product or feature might look or function',
+                    who: 'Internal teams, users, or stakeholders',
+                    example: 'Clickable wireframe of a new app flow',
+                    projectFit: `Interactive Kanban & Jira Product Discovery workflow walkthrough before backend API wiring.`,
+                  },
+                  {
+                    stage: 'MVP',
+                    badge: 'bg-blue-50 text-blue-800 border-blue-200',
+                    tests:
+                      'Whether a usable product solves a real customer problem',
+                    who: 'Early users or customers',
+                    example: 'A basic version of a product with core functionality',
+                    projectFit: `Release v1.0 of the counter service with core CRUD endpoints deployed over HTTPS.`,
+                  },
+                  {
+                    stage: 'MMP',
+                    badge: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                    tests:
+                      'Whether a product is ready to be marketed and sold more broadly',
+                    who: 'Target market or customer segment',
+                    example:
+                      'A polished release with the minimum marketable feature set',
+                    projectFit: `Release v1.1+ with CI/CD, security checks, docs, monitoring, and full Jira delivery readiness.`,
+                  },
+                ].map((row) => (
+                  <tr
+                    key={row.stage}
+                    className="hover:bg-slate-50/70 transition-colors align-top"
+                  >
+                    <td className="px-5 py-4">
+                      <span
+                        className={`inline-flex px-2.5 py-0.5 rounded-md border text-xs font-semibold ${row.badge}`}
+                      >
+                        {row.stage}
+                      </span>
+                    </td>
+                    <td className="px-5 py-4 text-slate-800 font-medium">
+                      {row.tests}
+                    </td>
+                    <td className="px-5 py-4 text-slate-600">{row.who}</td>
+                    <td className="px-5 py-4 space-y-1">
+                      <div className="text-slate-800">{row.example}</div>
+                      <div className="text-[11px] text-slate-500">
+                        In this project: {row.projectFit}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </section>
       </div>

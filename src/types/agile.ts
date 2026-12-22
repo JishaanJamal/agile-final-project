@@ -195,9 +195,26 @@ export interface RoadmapIdea {
   bet?: string;
   impact?: number; // 1-5
   effort?: number; // 1-5
+  confidence?: number; // 1-5
+  reach?: number; // 1-5
   insightsCount?: number;
   insightNotes?: IdeaInsight[];
   triaged?: boolean;
+  archived?: boolean;
+}
+
+export interface CustomDiscoveryView {
+  id: string;
+  name: string;
+  horizon: RoadmapHorizon | 'all';
+  bet: string;
+}
+
+export interface DiscoveryFeedback {
+  id: string;
+  text: string;
+  author: string;
+  createdAt: string;
 }
 
 export interface IssueComment {
@@ -266,6 +283,8 @@ export interface ProjectState {
   roadmapIdeas?: RoadmapIdea[];
   productDiscoveryPublished?: boolean;
   productDiscoveryComments?: IssueComment[];
+  customDiscoveryViews?: CustomDiscoveryView[];
+  discoveryFeedback?: DiscoveryFeedback[];
   stories: UserStory[];
   userStoryTemplate: string;
   submittedRepoUrl: string;

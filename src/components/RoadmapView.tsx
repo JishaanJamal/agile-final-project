@@ -1,14 +1,17 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Archive,
   ChevronDown,
   ChevronRight,
   Columns3,
   GanttChartSquare,
+  Gauge,
   GitFork,
   Globe,
   Inbox,
   Info,
   Lightbulb,
+  Megaphone,
   MessageSquare,
   Plus,
   ScatterChart,
@@ -40,8 +43,10 @@ import {
 } from './IssueMetaIcons';
 import {
   AllIdeasTableView,
+  ArchiveIdeasView,
   EffortImpactMatrixView,
   IdeaIntakeView,
+  ImpactAssessmentView,
   OpportunitySolutionTreeView,
 } from './ProductDiscoveryViews';
 
@@ -154,11 +159,43 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 }) => {
   // Full Jira Product Discovery view suite
   const [mode, setMode] = useState<
-    'intake' | 'all-ideas' | 'ideas' | 'tree' | 'matrix' | 'timeline'
-  >('all-ideas');
+    | 'intake'
+    | 'all-ideas'
+    | 'impact'
+    | 'ideas'
+    | 'tree'
+    | 'matrix'
+    | 'timeline'
+    | 'archive'
+  >('ideas');
   const [aboutOpen, setAboutOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentDraft, setCommentDraft] = useState('');
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [feedbackText, setFeedbackText] = useState('');
+  const [feedbackItems, setFeedbackItems] = useState<
+    { id: string; text: string; createdAt: string }[]
+  >(() => {
+    try {
+      const raw = localStorage.getItem('jira-discovery-feedback-v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [createViewOpen, setCreateViewOpen] = useState(false);
+  const [newViewName, setNewViewName] = useState('');
+  const [newViewGoal, setNewViewGoal] = useState<RoadmapIdeaGoal | 'all'>('all');
+  const [customViews, setCustomViews] = useState<
+    { id: string; name: string; goal: RoadmapIdeaGoal | 'all' }[]
+  >(() => {
+    try {
+      const raw = localStorage.getItem('jira-discovery-views-v1');
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Idea Board filters & display
   const [ideaSearch, setIdeaSearch] = useState('');
@@ -192,8 +229,9 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
   const epics = project.epics ?? DEFAULT_EPICS;
   const ideas = project.roadmapIdeas ?? DEFAULT_ROADMAP_IDEAS;
-  const intakeCount = ideas.filter((i) => i.triaged === false).length;
-  const triagedCount = ideas.filter((i) => i.triaged !== false).length;
+  const intakeCount = ideas.filter((i) => i.triaged === false && !i.archived).length;
+  const triagedCount = ideas.filter((i) => i.triaged !== false && !i.archived).length;
+  const archivedCount = ideas.filter((i) => i.archived).length;
   const discoveryComments =
     project.productDiscoveryComments ?? DEFAULT_DISCOVERY_COMMENTS;
   const isPublished = Boolean(project.productDiscoveryPublished);
@@ -202,6 +240,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
     const q = ideaSearch.trim().toLowerCase();
     return ideas
       .filter((idea) => {
+        if (idea.archived) return false;
         if (goalFilter !== 'all' && idea.goal !== goalFilter) return false;
         if (q && !idea.title.toLowerCase().includes(q)) return false;
         return true;
@@ -404,58 +443,119 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           </div>
         )}
 
-        {/* 6-View Product Discovery Bar */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-200">
-          {(
-            [
-              {
-                id: 'intake',
-                label: 'Idea intake',
-                icon: Inbox,
-                badge: intakeCount > 0 ? intakeCount : undefined,
-              },
-              {
-                id: 'all-ideas',
-                label: 'All ideas (triaged)',
-                icon: Lightbulb,
-              },
-              { id: 'ideas', label: 'Now/Next/Later', icon: Columns3 },
-              {
-                id: 'tree',
-                label: 'Opportunity/Solution tree',
-                icon: GitFork,
-              },
-              { id: 'matrix', label: 'Effort vs Impact', icon: ScatterChart },
-              {
-                id: 'timeline',
-                label: 'Product timeline',
-                icon: GanttChartSquare,
-              },
-            ] as const
-          ).map((tab) => {
-            const Icon = tab.icon;
-            const active = mode === tab.id;
-            return (
+        {/* 8-View Product Discovery Bar matching screenshot */}
+        <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 border-b border-slate-200">
+          <div className="flex items-center gap-1">
+            {(
+              [
+                {
+                  id: 'intake',
+                  label: 'Idea intake',
+                  icon: Inbox,
+                  badge: intakeCount > 0 ? intakeCount : undefined,
+                },
+                {
+                  id: 'all-ideas',
+                  label: 'All ideas',
+                  icon: Lightbulb,
+                },
+                {
+                  id: 'impact',
+                  label: 'Impact assessment',
+                  icon: Gauge,
+                },
+                { id: 'ideas', label: 'Roadmap', icon: Columns3 },
+                {
+                  id: 'tree',
+                  label: 'Opportunity tree',
+                  icon: GitFork,
+                },
+                { id: 'matrix', label: 'Impact vs Effort', icon: ScatterChart },
+                {
+                  id: 'timeline',
+                  label: 'Timeline roadmap',
+                  icon: GanttChartSquare,
+                },
+                {
+                  id: 'archive',
+                  label: 'Archive',
+                  icon: Archive,
+                  badge: archivedCount > 0 ? archivedCount : undefined,
+                },
+              ] as const
+            ).map((tab) => {
+              const Icon = tab.icon;
+              const active = mode === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => setMode(tab.id)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold rounded-t-md border-b-2 whitespace-nowrap transition-colors ${
+                    active
+                      ? 'border-blue-700 text-blue-800 bg-blue-50/60'
+                      : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                  }`}
+                >
+                  <Icon className="w-3.5 h-3.5" />
+                  {tab.label}
+                  {'badge' in tab && tab.badge !== undefined && (
+                    <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-mono text-[10px]">
+                      {tab.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            {customViews.map((cv) => (
               <button
-                key={tab.id}
+                key={cv.id}
                 type="button"
-                onClick={() => setMode(tab.id)}
-                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-t-md border-b-2 whitespace-nowrap transition-colors ${
-                  active
-                    ? 'border-blue-700 text-blue-800 bg-blue-50/60'
-                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                }`}
+                onClick={() => {
+                  setGoalFilter(cv.goal);
+                  setMode('ideas');
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-2 text-xs font-medium text-indigo-700 hover:bg-indigo-50 rounded-t-md border-b-2 border-transparent whitespace-nowrap"
               >
-                <Icon className="w-3.5 h-3.5" />
-                {tab.label}
-                {'badge' in tab && tab.badge !== undefined && (
-                  <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-mono text-[10px]">
-                    {tab.badge}
-                  </span>
-                )}
+                {cv.name}
               </button>
-            );
-          })}
+            ))}
+          </div>
+
+          <div className="flex items-center gap-1.5 shrink-0 pl-2">
+            <div className="hidden xl:flex items-center -space-x-1.5 mr-1">
+              {['JA', 'PN', 'DC', 'MR'].map((initials, idx) => (
+                <span
+                  key={initials}
+                  className={`w-6 h-6 rounded-full border-2 border-white text-[9.5px] font-bold flex items-center justify-center text-white ${
+                    ['bg-blue-700', 'bg-emerald-600', 'bg-amber-600', 'bg-violet-600'][idx]
+                  }`}
+                  title={['Jamal Ahmed', 'Priya Nair', 'David Chen', 'Maya Rao'][idx]}
+                >
+                  {initials}
+                </span>
+              ))}
+              <span className="w-6 h-6 rounded-full border-2 border-white bg-slate-200 text-slate-700 text-[9px] font-bold flex items-center justify-center">
+                +3
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCreateViewOpen(true)}
+              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded whitespace-nowrap"
+            >
+              <Plus className="w-3 h-3" />
+              Create a view
+            </button>
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 rounded whitespace-nowrap"
+            >
+              <Megaphone className="w-3 h-3" />
+              Give feedback
+            </button>
+          </div>
         </div>
 
         {/* Discovery Views */}
@@ -479,6 +579,14 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           />
         )}
 
+        {mode === 'impact' && (
+          <ImpactAssessmentView
+            ideas={ideas}
+            onUpdateIdea={onUpdateIdea}
+            onEditIdea={setEditingIdea}
+          />
+        )}
+
         {mode === 'tree' && (
           <OpportunitySolutionTreeView
             ideas={ideas}
@@ -490,6 +598,17 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           <EffortImpactMatrixView
             ideas={ideas}
             onEditIdea={setEditingIdea}
+          />
+        )}
+
+        {mode === 'archive' && (
+          <ArchiveIdeasView
+            ideas={ideas}
+            onRestoreIdea={(id) => {
+              onUpdateIdea(id, { archived: false });
+              onNotify?.('Restored idea from Archive');
+            }}
+            onDeleteIdea={onDeleteIdea}
           />
         )}
 
@@ -1304,17 +1423,37 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
               </div>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-              <button
-                type="button"
-                onClick={() => {
-                  onDeleteIdea(editingIdea.id);
-                  setEditingIdea(null);
-                }}
-                className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                Delete idea
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateIdea(editingIdea.id, {
+                      archived: !editingIdea.archived,
+                    });
+                    onNotify?.(
+                      editingIdea.archived
+                        ? 'Restored idea from Archive'
+                        : 'Archived idea'
+                    );
+                    setEditingIdea(null);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-amber-700 hover:text-amber-800"
+                >
+                  <Archive className="w-3.5 h-3.5" />
+                  {editingIdea.archived ? 'Restore' : 'Archive'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onDeleteIdea(editingIdea.id);
+                    setEditingIdea(null);
+                  }}
+                  className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Delete idea
+                </button>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -1437,6 +1576,193 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
               </form>
             )}
           </aside>
+        </div>
+      )}
+
+      {/* Create Custom View Modal */}
+      {createViewOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+          onClick={() => setCreateViewOpen(false)}
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!newViewName.trim()) return;
+              const next = [
+                ...customViews,
+                {
+                  id: `cv-${Date.now()}`,
+                  name: newViewName.trim(),
+                  goal: newViewGoal,
+                },
+              ];
+              setCustomViews(next);
+              try {
+                localStorage.setItem(
+                  'jira-discovery-views-v1',
+                  JSON.stringify(next)
+                );
+              } catch {}
+              setGoalFilter(newViewGoal);
+              setMode('ideas');
+              setNewViewName('');
+              setCreateViewOpen(false);
+              onNotify?.('Saved custom discovery view');
+            }}
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-sm rounded-xl border border-slate-200 bg-white shadow-2xl p-5 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900">
+                Create a custom view
+              </h3>
+              <button
+                type="button"
+                onClick={() => setCreateViewOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="block font-medium text-slate-600 mb-1">
+                  View name
+                </label>
+                <input
+                  type="text"
+                  required
+                  autoFocus
+                  value={newViewName}
+                  onChange={(e) => setNewViewName(e.target.value)}
+                  placeholder="e.g. CSAT Bets"
+                  className="w-full px-2.5 py-1.5 border border-slate-300 rounded-md"
+                />
+              </div>
+              <div>
+                <label className="block font-medium text-slate-600 mb-1">
+                  Pre-filter by Goal
+                </label>
+                <select
+                  value={newViewGoal}
+                  onChange={(e) =>
+                    setNewViewGoal(e.target.value as RoadmapIdeaGoal | 'all')
+                  }
+                  className="w-full px-2 py-1.5 border border-slate-300 rounded-md"
+                >
+                  <option value="all">All goals</option>
+                  <option value="increase-csat">Increase CSAT</option>
+                  <option value="differentiate">Differentiate</option>
+                  <option value="improve-conversion">Improve conversion</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCreateViewOpen(false)}
+                className="px-3 py-1.5 text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="px-3.5 py-1.5 font-semibold bg-blue-700 text-white rounded-md hover:bg-blue-800"
+              >
+                Save view
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Give Feedback Modal */}
+      {feedbackOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+          onClick={() => setFeedbackOpen(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl p-5 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                <Megaphone className="w-4 h-4 text-blue-700" />
+                Give feedback
+              </h3>
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(false)}
+                className="p-1 text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!feedbackText.trim()) return;
+                const next = [
+                  {
+                    id: `fb-${Date.now()}`,
+                    text: feedbackText.trim(),
+                    createdAt: new Date().toISOString(),
+                  },
+                  ...feedbackItems,
+                ];
+                setFeedbackItems(next);
+                try {
+                  localStorage.setItem(
+                    'jira-discovery-feedback-v1',
+                    JSON.stringify(next)
+                  );
+                } catch {}
+                setFeedbackText('');
+                onNotify?.('Feedback saved');
+              }}
+              className="space-y-2.5"
+            >
+              <textarea
+                rows={3}
+                value={feedbackText}
+                onChange={(e) => setFeedbackText(e.target.value)}
+                placeholder="Share feedback on the roadmap, scoring, or views..."
+                className="w-full px-2.5 py-2 border border-slate-300 rounded-md focus:outline-none focus:border-blue-600"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFeedbackOpen(false)}
+                  className="px-3 py-1.5 text-slate-600"
+                >
+                  Close
+                </button>
+                <button
+                  type="submit"
+                  className="px-3.5 py-1.5 font-semibold bg-blue-700 text-white rounded-md hover:bg-blue-800"
+                >
+                  Submit feedback
+                </button>
+              </div>
+            </form>
+            {feedbackItems.length > 0 && (
+              <div className="border-t border-slate-100 pt-3 space-y-2 max-h-40 overflow-y-auto">
+                <div className="text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
+                  Recent Feedback ({feedbackItems.length})
+                </div>
+                {feedbackItems.map((fb) => (
+                  <div
+                    key={fb.id}
+                    className="rounded border border-slate-200 bg-slate-50 p-2 text-slate-700"
+                  >
+                    {fb.text}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
     </div>

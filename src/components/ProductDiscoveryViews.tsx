@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Archive,
   ArrowRight,
   Check,
   Diamond,
@@ -7,6 +8,7 @@ import {
   Inbox,
   Lightbulb,
   Plus,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   Trash2,
@@ -134,7 +136,7 @@ export const AllIdeasTableView: React.FC<AllIdeasTableProps> = ({
   const [newInsightText, setNewInsightText] = useState('');
 
   const triagedIdeas = useMemo(
-    () => ideas.filter((i) => i.triaged !== false),
+    () => ideas.filter((i) => i.triaged !== false && !i.archived),
     [ideas]
   );
 
@@ -880,7 +882,7 @@ export const IdeaIntakeView: React.FC<IdeaIntakeProps> = ({
   const [goal, setGoal] = useState<RoadmapIdeaGoal>('increase-csat');
 
   const intakeIdeas = useMemo(
-    () => ideas.filter((i) => i.triaged === false),
+    () => ideas.filter((i) => i.triaged === false && !i.archived),
     [ideas]
   );
 
@@ -1061,7 +1063,7 @@ export const OpportunitySolutionTreeView: React.FC<{
   onEditIdea: (idea: RoadmapIdea) => void;
 }> = ({ ideas, onEditIdea }) => {
   const triaged = useMemo(
-    () => ideas.filter((i) => i.triaged !== false),
+    () => ideas.filter((i) => i.triaged !== false && !i.archived),
     [ideas]
   );
 
@@ -1157,7 +1159,7 @@ export const EffortImpactMatrixView: React.FC<{
   onEditIdea: (idea: RoadmapIdea) => void;
 }> = ({ ideas, onEditIdea }) => {
   const triaged = useMemo(
-    () => ideas.filter((i) => i.triaged !== false),
+    () => ideas.filter((i) => i.triaged !== false && !i.archived),
     [ideas]
   );
 
@@ -1242,3 +1244,202 @@ export const EffortImpactMatrixView: React.FC<{
     </div>
   );
 };
+
+/* ---------- Impact Assessment (RICE / Weighted Scoring) ---------- */
+export const ImpactAssessmentView: React.FC<{
+  ideas: RoadmapIdea[];
+  onUpdateIdea: (
+    ideaId: string,
+    updates: Partial<Omit<RoadmapIdea, 'id'>>
+  ) => void;
+  onEditIdea: (idea: RoadmapIdea) => void;
+}> = ({ ideas, onUpdateIdea, onEditIdea }) => {
+  const activeIdeas = useMemo(
+    () => ideas.filter((i) => !i.archived),
+    [ideas]
+  );
+
+  const computeWeighted = (idea: RoadmapIdea) => {
+    const reach = idea.reach ?? 3;
+    const impact = idea.impact ?? 3;
+    const confidence = idea.confidence ?? 3;
+    const effort = Math.max(1, idea.effort ?? 3);
+    return Math.round(((reach * impact * confidence) / effort) * 2.5);
+  };
+
+  const sorted = useMemo(
+    () => [...activeIdeas].sort((a, b) => computeWeighted(b) - computeWeighted(a)),
+    [activeIdeas]
+  );
+
+  return (
+    <div className="space-y-3">
+      <p className="text-xs text-slate-500">
+        Score every idea across Reach, Impact, Confidence, and Effort. Adjust any
+        dot scale to recalculate the weighted score live and archive low-value
+        proposals.
+      </p>
+
+      <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse min-w-[780px] text-xs">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 font-semibold">
+                <th className="px-4 py-3">Idea</th>
+                <th className="px-3 py-3 w-32">Reach</th>
+                <th className="px-3 py-3 w-32">Impact</th>
+                <th className="px-3 py-3 w-32">Confidence</th>
+                <th className="px-3 py-3 w-32">Effort</th>
+                <th className="px-3 py-3 w-28">
+                  <span className="font-mono italic text-slate-400 mr-1">fx</span>
+                  Score
+                </th>
+                <th className="px-3 py-3 w-24 text-right">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {sorted.map((idea) => {
+                const score = computeWeighted(idea);
+                return (
+                  <tr key={idea.id} className="hover:bg-blue-50/35">
+                    <td className="px-4 py-2.5">
+                      <button
+                        type="button"
+                        onClick={() => onEditIdea(idea)}
+                        className="font-medium text-slate-900 hover:text-blue-700 text-left"
+                      >
+                        {idea.title}
+                      </button>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <DotScale
+                        value={idea.reach ?? 3}
+                        activeColor="bg-sky-500"
+                        label="Reach"
+                        onChange={(v) => onUpdateIdea(idea.id, { reach: v })}
+                      />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <DotScale
+                        value={idea.impact ?? 3}
+                        activeColor="bg-blue-600"
+                        label="Impact"
+                        onChange={(v) => onUpdateIdea(idea.id, { impact: v })}
+                      />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <DotScale
+                        value={idea.confidence ?? 3}
+                        activeColor="bg-emerald-600"
+                        label="Confidence"
+                        onChange={(v) =>
+                          onUpdateIdea(idea.id, { confidence: v })
+                        }
+                      />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <DotScale
+                        value={idea.effort ?? 3}
+                        activeColor="bg-rose-500"
+                        label="Effort"
+                        onChange={(v) => onUpdateIdea(idea.id, { effort: v })}
+                      />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <span
+                        className={`inline-flex px-2 py-0.5 rounded border font-mono font-bold tabular-nums ${getScorePillClass(
+                          score
+                        )}`}
+                      >
+                        {score}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onUpdateIdea(idea.id, { archived: true })}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded text-[11px] font-medium text-slate-600 hover:text-amber-800 hover:bg-amber-50"
+                        title="Archive idea"
+                      >
+                        <Archive className="w-3 h-3" />
+                        Archive
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+/* ---------- Archive View ---------- */
+export const ArchiveIdeasView: React.FC<{
+  ideas: RoadmapIdea[];
+  onRestoreIdea: (ideaId: string) => void;
+  onDeleteIdea: (ideaId: string) => void;
+}> = ({ ideas, onRestoreIdea, onDeleteIdea }) => {
+  const archivedIdeas = useMemo(
+    () => ideas.filter((i) => i.archived),
+    [ideas]
+  );
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between">
+        <p className="text-xs text-slate-500">
+          Archived discovery ideas are hidden from the active Roadmap and
+          triaged tables. Restore anytime or remove permanently.
+        </p>
+      </div>
+
+      {archivedIdeas.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/40 p-10 text-center text-xs text-slate-500">
+          No archived ideas yet. Use <strong>Archive</strong> from Impact
+          assessment or the edit modal to declutter your active views.
+        </div>
+      ) : (
+        <div className="rounded-xl border border-slate-200 bg-white divide-y divide-slate-100">
+          {archivedIdeas.map((idea) => (
+            <div
+              key={idea.id}
+              className="px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+            >
+              <div className="space-y-0.5 min-w-0">
+                <div className="font-semibold text-slate-800">{idea.title}</div>
+                <div className="text-[11px] text-slate-500">
+                  {idea.bet ?? 'Unassigned'} · Horizon:{' '}
+                  <span className="capitalize">
+                    {idea.horizon.replace('-', ' ')}
+                  </span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onRestoreIdea(idea.id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-50 text-blue-800 hover:bg-blue-100 font-medium"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Restore
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onDeleteIdea(idea.id)}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded text-rose-600 hover:bg-rose-50 font-medium"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  Delete
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+};
+
