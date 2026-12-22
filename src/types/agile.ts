@@ -150,6 +150,7 @@ export type WorkspaceView =
   | 'retrospective'
   | 'team-phases'
   | 'triads'
+  | 'dev-practices'
   | 'audit';
 
 export interface ExportedProof {

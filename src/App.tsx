@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Boxes,
   CheckCircle2,
   ClipboardCheck,
   FileCode2,
@@ -21,6 +22,7 @@ import { BacklogView } from './components/BacklogView';
 import { BurndownView } from './components/BurndownView';
 import { CompleteSprintModal } from './components/CompleteSprintModal';
 import { ConfluenceDashboard } from './components/ConfluenceDashboard';
+import { DevPracticesView } from './components/DevPracticesView';
 import { KanbanBoard } from './components/KanbanBoard';
 import { ProductTriadsView } from './components/ProductTriadsView';
 import { RetrospectiveView } from './components/RetrospectiveView';
@@ -199,6 +201,12 @@ const NAV_ITEMS: {
     icon: Network,
   },
   {
+    id: 'dev-practices',
+    label: 'Dev Practices',
+    subtitle: 'Agile, DevOps, CI/CD & Microservices',
+    icon: Boxes,
+  },
+  {
     id: 'audit',
     label: 'Submission Audit',
     subtitle: 'All 9 Tasks · 20 pts',
@@ -217,6 +225,7 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   retrospective: 'Sprint Retrospective',
   'team-phases': 'Phases of Group Development',
   triads: 'Product Triads',
+  'dev-practices': 'Effective Software Development',
   audit: 'Submission Audit',
 };
 
@@ -1229,6 +1238,15 @@ export default function App() {
           {activeView === 'triads' && (
             <ProductTriadsView
               project={project}
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
+            />
+          )}
+
+          {activeView === 'dev-practices' && (
+            <DevPracticesView
+              project={project}
+              onNavigateView={(view: WorkspaceView) => setActiveView(view)}
               screenshotMode={screenshotMode}
               onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
             />
