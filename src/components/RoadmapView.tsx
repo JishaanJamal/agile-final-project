@@ -130,6 +130,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
   // Idea Board filters & display
   const [ideaSearch, setIdeaSearch] = useState('');
+  const [groupBy, setGroupBy] = useState<'none' | 'goal'>('none');
   const [goalFilter, setGoalFilter] = useState<RoadmapIdeaGoal | 'all'>('all');
   const [sortBy, setSortBy] = useState<'priority' | 'title' | 'delivery'>('priority');
   const [showPriority, setShowPriority] = useState(true);
@@ -313,6 +314,18 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                 </span>
 
                 <select
+                  value={groupBy}
+                  onChange={(e) =>
+                    setGroupBy(e.target.value as 'none' | 'goal')
+                  }
+                  aria-label="Group roadmap ideas"
+                  className="px-2.5 py-1.5 text-xs font-medium bg-slate-100 hover:bg-slate-200/70 rounded-md text-slate-700 border border-transparent focus:outline-none focus:border-blue-600"
+                >
+                  <option value="none">Group by: None</option>
+                  <option value="goal">Group by: Goal</option>
+                </select>
+
+                <select
                   value={goalFilter}
                   onChange={(e) =>
                     setGoalFilter(e.target.value as RoadmapIdeaGoal | 'all')
@@ -461,95 +474,113 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
                     {/* Idea Cards */}
                     <div className="space-y-2.5 flex-1">
-                      {colIdeas.map((idea) => {
-                        const goalInfo = GOAL_META[idea.goal];
-                        const scoreEmoji = getPriorityEmoji(idea.priorityScore);
-                        const delivery = Math.max(
-                          0,
-                          Math.min(100, idea.deliveryPct ?? 0)
-                        );
-                        return (
-                          <article
-                            key={idea.id}
-                            draggable
-                            onDragStart={(e) => {
-                              setDraggedIdeaId(idea.id);
-                              e.dataTransfer.setData('text/plain', idea.id);
-                              e.dataTransfer.effectAllowed = 'move';
-                            }}
-                            onDragEnd={() => {
-                              setDraggedIdeaId(null);
-                              setDropHorizon(null);
-                            }}
-                            onClick={() => setEditingIdea(idea)}
-                            className={`rounded-lg bg-white border border-slate-200/90 p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:shadow-sm transition-all cursor-pointer space-y-2.5 ${
-                              draggedIdeaId === idea.id ? 'opacity-40' : ''
-                            }`}
-                          >
-                            <h3 className="text-[13px] font-semibold text-slate-900 leading-snug">
-                              {idea.title}
-                            </h3>
+                      {(groupBy === 'goal'
+                        ? (Object.keys(GOAL_META) as RoadmapIdeaGoal[])
+                            .map((g) => ({
+                              key: g,
+                              label: `${GOAL_META[g].emoji} ${GOAL_META[g].label}`,
+                              items: colIdeas.filter((i) => i.goal === g),
+                            }))
+                            .filter((grp) => grp.items.length > 0)
+                        : [{ key: 'all', label: '', items: colIdeas }]
+                      ).map((grp) => (
+                        <div key={grp.key} className="space-y-2.5">
+                          {groupBy === 'goal' && (
+                            <div className="text-[10.5px] font-semibold text-slate-500 uppercase tracking-wide pt-1 px-0.5">
+                              {grp.label} ({grp.items.length})
+                            </div>
+                          )}
+                          {grp.items.map((idea) => {
+                            const goalInfo = GOAL_META[idea.goal];
+                            const scoreEmoji = getPriorityEmoji(idea.priorityScore);
+                            const delivery = Math.max(
+                              0,
+                              Math.min(100, idea.deliveryPct ?? 0)
+                            );
+                            return (
+                              <article
+                                key={idea.id}
+                                draggable
+                                onDragStart={(e) => {
+                                  setDraggedIdeaId(idea.id);
+                                  e.dataTransfer.setData('text/plain', idea.id);
+                                  e.dataTransfer.effectAllowed = 'move';
+                                }}
+                                onDragEnd={() => {
+                                  setDraggedIdeaId(null);
+                                  setDropHorizon(null);
+                                }}
+                                onClick={() => setEditingIdea(idea)}
+                                className={`rounded-lg bg-white border border-slate-200/90 p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:shadow-sm transition-all cursor-pointer space-y-2.5 ${
+                                  draggedIdeaId === idea.id ? 'opacity-40' : ''
+                                }`}
+                              >
+                                <h3 className="text-[13px] font-semibold text-slate-900 leading-snug">
+                                  {idea.title}
+                                </h3>
 
-                            {showPriority && (
-                              <div className="flex items-center gap-2 text-[11px]">
-                                <span className="text-slate-500 w-20 shrink-0">
-                                  Priority score
-                                </span>
-                                <span
-                                  className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-bold tabular-nums ${getPriorityBg(
-                                    idea.priorityScore
-                                  )}`}
-                                >
-                                  {scoreEmoji && <span>{scoreEmoji}</span>}
-                                  {idea.priorityScore}
-                                </span>
-                              </div>
-                            )}
-
-                            {showGoal && (
-                              <div className="flex items-center gap-2 text-[11px]">
-                                <span className="text-slate-500 w-20 shrink-0">
-                                  Goal
-                                </span>
-                                <span
-                                  className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-semibold ${goalInfo.badgeClass}`}
-                                >
-                                  <span>{goalInfo.emoji}</span>
-                                  {goalInfo.label}
-                                </span>
-                              </div>
-                            )}
-
-                            {showDelivery &&
-                              (col.id === 'now' || idea.deliveryPct !== undefined) && (
-                                <div className="flex items-center gap-2 text-[11px] pt-0.5">
-                                  <span className="text-slate-500 w-20 shrink-0">
-                                    Delivery
-                                  </span>
-                                  <div className="flex-1 flex items-center gap-2 min-w-0">
-                                    <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden flex">
-                                      <div
-                                        className="h-full bg-emerald-500"
-                                        style={{
-                                          width: `${Math.min(100, Math.round(delivery * 0.65))}%`,
-                                        }}
-                                      />
-                                      <div
-                                        className="h-full bg-blue-600"
-                                        style={{
-                                          width: `${Math.max(0, delivery - Math.round(delivery * 0.65))}%`,
-                                        }}
-                                      />
-                                    </div>
-                                    <span className="font-mono text-[10px] text-slate-600 tabular-nums shrink-0">
-                                      {delivery}% Done
+                                {showPriority && (
+                                  <div className="flex items-center gap-2 text-[11px]">
+                                    <span className="text-slate-500 w-20 shrink-0">
+                                      Priority score
+                                    </span>
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded font-mono font-bold tabular-nums ${getPriorityBg(
+                                        idea.priorityScore
+                                      )}`}
+                                    >
+                                      {scoreEmoji && <span>{scoreEmoji}</span>}
+                                      {idea.priorityScore}
                                     </span>
                                   </div>
-                                </div>
-                              )}
-                          </article>
-                        );
-                      })}
+                                )}
+
+                                {showGoal && (
+                                  <div className="flex items-center gap-2 text-[11px]">
+                                    <span className="text-slate-500 w-20 shrink-0">
+                                      Goal
+                                    </span>
+                                    <span
+                                      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded font-semibold ${goalInfo.badgeClass}`}
+                                    >
+                                      <span>{goalInfo.emoji}</span>
+                                      {goalInfo.label}
+                                    </span>
+                                  </div>
+                                )}
+
+                                {showDelivery &&
+                                  (col.id === 'now' || idea.deliveryPct !== undefined) && (
+                                    <div className="flex items-center gap-2 text-[11px] pt-0.5">
+                                      <span className="text-slate-500 w-20 shrink-0">
+                                        Delivery
+                                      </span>
+                                      <div className="flex-1 flex items-center gap-2 min-w-0">
+                                        <div className="flex-1 h-1.5 rounded-full bg-slate-200 overflow-hidden flex">
+                                          <div
+                                            className="h-full bg-emerald-500"
+                                            style={{
+                                              width: `${Math.min(100, Math.round(delivery * 0.65))}%`,
+                                            }}
+                                          />
+                                          <div
+                                            className="h-full bg-blue-600"
+                                            style={{
+                                              width: `${Math.max(0, delivery - Math.round(delivery * 0.65))}%`,
+                                            }}
+                                          />
+                                        </div>
+                                        <span className="font-mono text-[10px] text-slate-600 tabular-nums shrink-0">
+                                          {delivery}% Done
+                                        </span>
+                                      </div>
+                                    </div>
+                                  )}
+                              </article>
+                            );
+                          })}
+                        </div>
+                      ))}
 
                       {/* Inline Add Idea form */}
                       {addingHorizon === col.id && (
