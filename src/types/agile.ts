@@ -120,15 +120,36 @@ export interface ConfluenceStickyNote {
 
 export type TeamPhaseId = 'forming' | 'storming' | 'norming' | 'performing';
 
+export type SprintPlanStageId = 'inputs' | 'what' | 'how' | 'who' | 'outputs';
+
+export type RoadmapHorizon = 'now' | 'next' | 'later' | 'no-value';
+
+export type RoadmapIdeaGoal =
+  | 'increase-csat'
+  | 'differentiate'
+  | 'improve-conversion';
+
+export interface RoadmapIdea {
+  id: string;
+  title: string;
+  horizon: RoadmapHorizon;
+  priorityScore: number;
+  goal: RoadmapIdeaGoal;
+  deliveryPct?: number;
+  notes?: string;
+}
+
 export type WorkspaceView =
   | 'roadmap'
   | 'backlog'
+  | 'sprint-planning'
   | 'board'
   | 'confluence'
   | 'template'
   | 'burndown'
   | 'retrospective'
   | 'team-phases'
+  | 'triads'
   | 'audit';
 
 export interface ExportedProof {
@@ -150,6 +171,10 @@ export interface ProjectState {
   confluenceNotes?: ConfluenceStickyNote[];
   teamPhase?: TeamPhaseId;
   teamPhaseNotes?: Partial<Record<TeamPhaseId, string>>;
+  wipLimits?: Partial<Record<ColumnId, number | null>>;
+  sprintPlanningNotes?: Partial<Record<SprintPlanStageId, string>>;
+  sprintPlanningChecks?: Record<string, boolean>;
+  roadmapIdeas?: RoadmapIdea[];
   stories: UserStory[];
   userStoryTemplate: string;
   submittedRepoUrl: string;

@@ -9,6 +9,8 @@ import {
   LayoutGrid,
   Menu,
   MessageSquareText,
+  Network,
+  RefreshCcw,
   SlidersHorizontal,
   Tag,
   TrendingDown,
@@ -20,8 +22,10 @@ import { BurndownView } from './components/BurndownView';
 import { CompleteSprintModal } from './components/CompleteSprintModal';
 import { ConfluenceDashboard } from './components/ConfluenceDashboard';
 import { KanbanBoard } from './components/KanbanBoard';
+import { ProductTriadsView } from './components/ProductTriadsView';
 import { RetrospectiveView } from './components/RetrospectiveView';
 import { RoadmapView } from './components/RoadmapView';
+import { SprintPlanningView } from './components/SprintPlanningView';
 import { StoryDrawer } from './components/StoryDrawer';
 import { SubmissionAuditView } from './components/SubmissionAuditView';
 import { TeamPhasesView } from './components/TeamPhasesView';
@@ -33,7 +37,9 @@ import {
   DEFAULT_EPICS,
   DEFAULT_HISTORICAL_SPRINTS,
   DEFAULT_RETRO_ITEMS,
+  DEFAULT_ROADMAP_IDEAS,
   DEFAULT_VERSIONS,
+  DEFAULT_WIP_LIMITS,
   createDefaultProjectState,
 } from './data/defaultProject';
 import {
@@ -47,6 +53,8 @@ import {
   ProjectState,
   RetroCategory,
   RetroItem,
+  RoadmapIdea,
+  SprintPlanStageId,
   TaskLens,
   TeamPhaseId,
   UserStory,
@@ -107,6 +115,15 @@ function loadInitialProject(): ProjectState {
           })),
       teamPhase: parsed.teamPhase ?? 'norming',
       teamPhaseNotes: parsed.teamPhaseNotes ?? {},
+      wipLimits:
+        parsed.wipLimits && typeof parsed.wipLimits === 'object'
+          ? parsed.wipLimits
+          : { ...DEFAULT_WIP_LIMITS },
+      sprintPlanningNotes: parsed.sprintPlanningNotes ?? {},
+      sprintPlanningChecks: parsed.sprintPlanningChecks ?? {},
+      roadmapIdeas: Array.isArray(parsed.roadmapIdeas)
+        ? parsed.roadmapIdeas
+        : DEFAULT_ROADMAP_IDEAS.map((i) => ({ ...i })),
       avatarUrl: parsed.avatarUrl || AVATAR_ASSET_PATH,
       exportedProofs: parsed.exportedProofs ?? {},
     };
@@ -132,6 +149,12 @@ const NAV_ITEMS: {
     label: 'Backlog',
     subtitle: 'Epics, Sprint & Filters',
     icon: Layers,
+  },
+  {
+    id: 'sprint-planning',
+    label: 'Sprint Planning',
+    subtitle: 'Inputs, Loop & Outputs',
+    icon: RefreshCcw,
   },
   {
     id: 'board',
@@ -170,6 +193,12 @@ const NAV_ITEMS: {
     icon: Users,
   },
   {
+    id: 'triads',
+    label: 'Product Triads',
+    subtitle: 'Make, Sell & Operate',
+    icon: Network,
+  },
+  {
     id: 'audit',
     label: 'Submission Audit',
     subtitle: 'All 9 Tasks · 20 pts',
@@ -180,12 +209,14 @@ const NAV_ITEMS: {
 const VIEW_LABELS: Record<WorkspaceView, string> = {
   roadmap: 'Roadmap',
   backlog: 'Backlog',
+  'sprint-planning': 'Sprint Planning',
   board: 'Kanban Board',
   confluence: 'Confluence Dashboard',
   template: 'Issue Template',
   burndown: 'Burndown Chart',
   retrospective: 'Sprint Retrospective',
   'team-phases': 'Phases of Group Development',
+  triads: 'Product Triads',
   audit: 'Submission Audit',
 };
 
@@ -218,6 +249,15 @@ export default function App() {
   };
 
   const handleMoveStory = (storyId: string, targetColumn: ColumnId) => {
+    const moving = project.stories.find((s) => s.id === storyId);
+    if (moving && moving.column !== targetColumn) {
+      const limit = (project.wipLimits ?? DEFAULT_WIP_LIMITS)[targetColumn];
+      const nextCount =
+        project.stories.filter((s) => s.column === targetColumn).length + 1;
+      if (limit && limit > 0 && nextCount > limit) {
+        showToast(`WIP limit exceeded (${nextCount}/${limit})`);
+      }
+    }
     setProject((prev) => ({
       ...prev,
       stories: prev.stories.map((s) =>
@@ -232,6 +272,16 @@ export default function App() {
             }
           : s
       ),
+    }));
+  };
+
+  const handleUpdateWipLimit = (columnId: ColumnId, limit: number | null) => {
+    setProject((prev) => ({
+      ...prev,
+      wipLimits: {
+        ...(prev.wipLimits ?? DEFAULT_WIP_LIMITS),
+        [columnId]: limit,
+      },
     }));
   };
 
@@ -978,6 +1028,37 @@ export default function App() {
               project={project}
               onSelectStory={setSelectedStory}
               onCreateEpic={handleCreateEpic}
+              onAddIdea={(idea) => {
+                const newIdea: RoadmapIdea = {
+                  ...idea,
+                  id: `idea-${Date.now()}`,
+                };
+                setProject((prev) => ({
+                  ...prev,
+                  roadmapIdeas: [
+                    ...(prev.roadmapIdeas ?? DEFAULT_ROADMAP_IDEAS),
+                    newIdea,
+                  ],
+                }));
+                showToast(`Added idea "${newIdea.title}"`);
+              }}
+              onUpdateIdea={(ideaId, updates) =>
+                setProject((prev) => ({
+                  ...prev,
+                  roadmapIdeas: (
+                    prev.roadmapIdeas ?? DEFAULT_ROADMAP_IDEAS
+                  ).map((i) => (i.id === ideaId ? { ...i, ...updates } : i)),
+                }))
+              }
+              onDeleteIdea={(ideaId) => {
+                setProject((prev) => ({
+                  ...prev,
+                  roadmapIdeas: (
+                    prev.roadmapIdeas ?? DEFAULT_ROADMAP_IDEAS
+                  ).filter((i) => i.id !== ideaId),
+                }));
+                showToast('Removed roadmap idea');
+              }}
             />
           )}
 
@@ -990,6 +1071,36 @@ export default function App() {
               onDeleteEpic={handleDeleteEpic}
               onOpenCompleteSprint={() => setCompleteSprintOpen(true)}
               onOpenSettings={() => setSettingsOpen(true)}
+            />
+          )}
+
+          {activeView === 'sprint-planning' && (
+            <SprintPlanningView
+              project={project}
+              onUpdateStageNote={(stage: SprintPlanStageId, note: string) =>
+                setProject((prev) => ({
+                  ...prev,
+                  sprintPlanningNotes: {
+                    ...(prev.sprintPlanningNotes ?? {}),
+                    [stage]: note,
+                  },
+                }))
+              }
+              onToggleCheck={(checkKey: string) =>
+                setProject((prev) => {
+                  const curr = prev.sprintPlanningChecks ?? {};
+                  return {
+                    ...prev,
+                    sprintPlanningChecks: {
+                      ...curr,
+                      [checkKey]: !curr[checkKey],
+                    },
+                  };
+                })
+              }
+              onNavigateView={(view: WorkspaceView) => setActiveView(view)}
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
             />
           )}
 
@@ -1009,6 +1120,7 @@ export default function App() {
               onOpenCompleteSprint={() => setCompleteSprintOpen(true)}
               onAssignAllToUser={handleAssignAllToUser}
               onAssignAllToSprint={handleAssignAllToSprint}
+              onUpdateWipLimit={handleUpdateWipLimit}
               screenshotMode={screenshotMode}
               onToggleScreenshotMode={() => {
                 setSelectedStory(null);
@@ -1109,6 +1221,14 @@ export default function App() {
                   },
                 }))
               }
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
+            />
+          )}
+
+          {activeView === 'triads' && (
+            <ProductTriadsView
+              project={project}
               screenshotMode={screenshotMode}
               onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
             />

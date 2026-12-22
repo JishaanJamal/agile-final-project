@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   BarChart3,
   Calendar,
   Camera,
@@ -10,6 +11,7 @@ import {
   Download,
   Filter,
   Flag,
+  Gauge,
   GitBranch,
   ListTree,
   Maximize2,
@@ -26,6 +28,7 @@ import {
   AVAILABLE_LABELS,
   DEFAULT_EPICS,
   DEFAULT_VERSIONS,
+  DEFAULT_WIP_LIMITS,
   KANBAN_COLUMNS,
 } from '../data/defaultProject';
 import {
@@ -65,6 +68,7 @@ interface KanbanBoardProps {
   onOpenCompleteSprint: () => void;
   onAssignAllToUser: () => void;
   onAssignAllToSprint: () => void;
+  onUpdateWipLimit: (columnId: ColumnId, limit: number | null) => void;
   screenshotMode: boolean;
   onToggleScreenshotMode: () => void;
 }
@@ -139,6 +143,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   onOpenCompleteSprint,
   onAssignAllToUser,
   onAssignAllToSprint,
+  onUpdateWipLimit,
   screenshotMode,
   onToggleScreenshotMode,
 }) => {
@@ -178,6 +183,10 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const [showSprintRow, setShowSprintRow] = useState(true);
   const [showSubtasksBranches, setShowSubtasksBranches] = useState(true);
   const [showPriorityIcons, setShowPriorityIcons] = useState(true);
+  const [showWipLimits, setShowWipLimits] = useState(true);
+  const [wipModalOpen, setWipModalOpen] = useState(false);
+  const [editingWipCol, setEditingWipCol] = useState<ColumnId | null>(null);
+  const [wipDraft, setWipDraft] = useState('');
 
   const [draggedStoryId, setDraggedStoryId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<ColumnId | null>(null);
@@ -186,6 +195,29 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const epics = project.epics ?? DEFAULT_EPICS;
   const versions = project.versions ?? DEFAULT_VERSIONS;
+  const wipLimits = project.wipLimits ?? DEFAULT_WIP_LIMITS;
+
+  const wipBreachCount = useMemo(() => {
+    return KANBAN_COLUMNS.filter((col) => {
+      const limit = wipLimits[col.id];
+      if (!limit || limit <= 0) return false;
+      const count = project.stories.filter((s) => s.column === col.id).length;
+      return count > limit;
+    }).length;
+  }, [project.stories, wipLimits]);
+
+  const handleSaveInlineWip = (colId: ColumnId) => {
+    const trimmed = wipDraft.trim();
+    if (!trimmed) {
+      onUpdateWipLimit(colId, null);
+    } else {
+      const parsed = Math.max(1, Math.min(99, Math.round(Number(trimmed))));
+      if (!Number.isNaN(parsed)) {
+        onUpdateWipLimit(colId, parsed);
+      }
+    }
+    setEditingWipCol(null);
+  };
 
   const toggleBoardStar = () => {
     setBoardStarred((prev) => {
@@ -625,6 +657,21 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       type="button"
                       onClick={() => {
                         setMoreMenuOpen(false);
+                        setWipModalOpen(true);
+                      }}
+                      className="w-full px-3 py-2 text-left hover:bg-slate-50 flex items-center justify-between"
+                    >
+                      <span>Configure WIP limits</span>
+                      {wipBreachCount > 0 && (
+                        <span className="text-[10px] font-bold text-rose-600">
+                          {wipBreachCount} over
+                        </span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setMoreMenuOpen(false);
                         onOpenSettings();
                       }}
                       className="w-full px-3 py-2 text-left hover:bg-slate-50"
@@ -965,6 +1012,24 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
               <button
                 type="button"
+                onClick={() => setWipModalOpen(true)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                  wipBreachCount > 0
+                    ? 'bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <Gauge className="w-3.5 h-3.5" />
+                WIP Limits
+                {wipBreachCount > 0 && (
+                  <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-tight">
+                    {wipBreachCount}
+                  </span>
+                )}
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setInsightsOpen((v) => !v)}
                 className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
                   insightsOpen
@@ -1048,6 +1113,15 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                         type="checkbox"
                         checked={showPriorityIcons}
                         onChange={(e) => setShowPriorityIcons(e.target.checked)}
+                        className="accent-blue-700"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between cursor-pointer">
+                      <span>Show WIP limits</span>
+                      <input
+                        type="checkbox"
+                        checked={showWipLimits}
+                        onChange={(e) => setShowWipLimits(e.target.checked)}
                         className="accent-blue-700"
                       />
                     </label>
@@ -1281,6 +1355,17 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       (sum, s) => sum + (s.estimate ?? 0),
                       0
                     );
+                    const totalColCount = project.stories.filter(
+                      (s) => s.column === col.id
+                    ).length;
+                    const wipLimit = wipLimits[col.id] ?? null;
+                    const hasWipLimit =
+                      showWipLimits && wipLimit !== null && wipLimit > 0;
+                    const isOverWip =
+                      hasWipLimit && totalColCount > (wipLimit as number);
+                    const isAtWip =
+                      hasWipLimit && totalColCount === (wipLimit as number);
+
                     const isDropTarget = dragOverColumn === col.id;
                     const highlightColumnForTask6Or8 =
                       activeLens === 'task-2' ||
@@ -1295,42 +1380,52 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                         onDrop={(e) => handleDrop(e, col.id)}
                         aria-label={col.title}
                         className={`flex flex-col rounded-lg border transition-colors min-w-0 ${
-                          isDropTarget
+                          isOverWip
                             ? boardDarkMode
-                              ? 'bg-blue-950/40 border-blue-500'
-                              : 'bg-blue-50/60 border-blue-400'
-                            : highlightColumnForTask6Or8
+                              ? 'bg-rose-950/25 border-rose-500 ring-1 ring-rose-500/40'
+                              : 'bg-rose-50/40 border-rose-400 ring-1 ring-rose-400/40'
+                            : isDropTarget
                               ? boardDarkMode
-                                ? 'bg-[#161A1D] border-blue-500 ring-1 ring-blue-500/40'
-                                : 'bg-slate-100/95 border-blue-600 ring-1 ring-blue-600/30'
-                              : boardDarkMode
-                                ? 'bg-[#161A1D] border-slate-800'
-                                : 'bg-slate-100/80 border-slate-200'
+                                ? 'bg-blue-950/40 border-blue-500'
+                                : 'bg-blue-50/60 border-blue-400'
+                              : highlightColumnForTask6Or8
+                                ? boardDarkMode
+                                  ? 'bg-[#161A1D] border-blue-500 ring-1 ring-blue-500/40'
+                                  : 'bg-slate-100/95 border-blue-600 ring-1 ring-blue-600/30'
+                                : boardDarkMode
+                                  ? 'bg-[#161A1D] border-slate-800'
+                                  : 'bg-slate-100/80 border-slate-200'
                         }`}
                       >
                         {/* Compact Column Header */}
                         <div
-                          className={`flex items-center justify-between gap-1.5 px-2.5 py-2 border-b rounded-t-lg ${
-                            boardDarkMode
-                              ? 'border-slate-800 bg-[#161A1D]'
-                              : 'border-slate-200 bg-slate-100/90'
+                          className={`relative flex items-center justify-between gap-1.5 px-2.5 py-2 border-b rounded-t-lg ${
+                            isOverWip
+                              ? boardDarkMode
+                                ? 'border-rose-500/60 bg-rose-950/40'
+                                : 'border-rose-300 bg-rose-50/90'
+                              : boardDarkMode
+                                ? 'border-slate-800 bg-[#161A1D]'
+                                : 'border-slate-200 bg-slate-100/90'
                           }`}
                         >
-                          <div className="min-w-0">
-                            <h2
-                              className={`text-xs xl:text-[13px] font-semibold truncate flex items-center gap-1 ${
-                                boardDarkMode
-                                  ? 'text-slate-100'
-                                  : 'text-slate-900'
-                              }`}
-                            >
-                              <span>{col.title}</span>
-                              {col.id === 'done' && (
-                                <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[2.5] shrink-0" />
-                              )}
-                            </h2>
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center justify-between gap-1">
+                              <h2
+                                className={`text-xs xl:text-[13px] font-semibold truncate flex items-center gap-1 ${
+                                  boardDarkMode
+                                    ? 'text-slate-100'
+                                    : 'text-slate-900'
+                                }`}
+                              >
+                                <span>{col.title}</span>
+                                {col.id === 'done' && (
+                                  <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[2.5] shrink-0" />
+                                )}
+                              </h2>
+                            </div>
                             <div
-                              className={`flex items-center gap-1 text-[11px] tabular-nums ${
+                              className={`flex flex-wrap items-center gap-1 text-[11px] tabular-nums ${
                                 boardDarkMode
                                   ? 'text-slate-400'
                                   : 'text-slate-600'
@@ -1347,6 +1442,32 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                               <span className="font-mono font-medium">
                                 {colPoints} pts
                               </span>
+                              {hasWipLimit && (
+                                <button
+                                  type="button"
+                                  disabled={screenshotMode}
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setEditingWipCol(col.id);
+                                    setWipDraft(String(wipLimit));
+                                  }}
+                                  title="Click to edit WIP limit"
+                                  className={`ml-0.5 inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded font-mono text-[10px] font-semibold border transition-colors ${
+                                    isOverWip
+                                      ? 'bg-rose-600 text-white border-rose-600'
+                                      : isAtWip
+                                        ? 'bg-amber-100 text-amber-900 border-amber-300'
+                                        : boardDarkMode
+                                          ? 'bg-slate-800 text-slate-300 border-slate-700 hover:border-slate-500'
+                                          : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                                  }`}
+                                >
+                                  {isOverWip && (
+                                    <AlertTriangle className="w-2.5 h-2.5 shrink-0" />
+                                  )}
+                                  WIP {totalColCount}/{wipLimit}
+                                </button>
+                              )}
                             </div>
                           </div>
                           {!screenshotMode && (
@@ -1363,7 +1484,81 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                               <Plus className="w-3.5 h-3.5" />
                             </button>
                           )}
+
+                          {/* Inline WIP limit popover */}
+                          {editingWipCol === col.id && !screenshotMode && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="absolute right-2 top-full mt-1 z-30 w-44 rounded-lg border border-slate-200 bg-white shadow-lg p-2.5 text-xs space-y-2"
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-semibold text-slate-900">
+                                  WIP Limit
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setEditingWipCol(null)}
+                                  className="text-slate-400 hover:text-slate-700"
+                                >
+                                  <X className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                              <input
+                                type="number"
+                                min={1}
+                                max={99}
+                                value={wipDraft}
+                                onChange={(e) => setWipDraft(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    handleSaveInlineWip(col.id);
+                                  } else if (e.key === 'Escape') {
+                                    setEditingWipCol(null);
+                                  }
+                                }}
+                                placeholder="No limit"
+                                autoFocus
+                                className="w-full px-2 py-1 text-xs font-mono border border-slate-300 rounded focus:outline-none focus:border-blue-600"
+                              />
+                              <div className="flex items-center justify-between gap-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    onUpdateWipLimit(col.id, null);
+                                    setEditingWipCol(null);
+                                  }}
+                                  className="text-[11px] text-slate-500 hover:text-slate-900"
+                                >
+                                  Remove
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => handleSaveInlineWip(col.id)}
+                                  className="px-2 py-0.5 rounded bg-blue-700 text-white text-[11px] font-medium hover:bg-blue-800"
+                                >
+                                  Save
+                                </button>
+                              </div>
+                            </div>
+                          )}
                         </div>
+
+                        {/* Exceeded WIP Warning Strip */}
+                        {isOverWip && (
+                          <div
+                            className={`px-2.5 py-1 text-[10.5px] font-semibold flex items-center gap-1.5 border-b ${
+                              boardDarkMode
+                                ? 'bg-rose-950/60 text-rose-300 border-rose-800/60'
+                                : 'bg-rose-100/80 text-rose-800 border-rose-200'
+                            }`}
+                          >
+                            <AlertTriangle className="w-3 h-3 shrink-0" />
+                            <span>
+                              WIP exceeded ({totalColCount}/{wipLimit}) — finish
+                              work before pulling more
+                            </span>
+                          </div>
+                        )}
 
                         {/* Story Cards */}
                         <div className="p-2 space-y-2">
@@ -1729,6 +1924,103 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           />
         )}
       </div>
+
+      {/* WIP Limits Configuration Modal */}
+      {wipModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4"
+          onClick={() => setWipModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Gauge className="w-4 h-4 text-slate-700" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  Column WIP Limits
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setWipModalOpen(false)}
+                className="p-1 rounded text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <p className="text-xs text-slate-500">
+                Set Work-In-Progress caps per column to surface bottlenecks
+                early. Leave empty for no limit.
+              </p>
+              <div className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
+                {KANBAN_COLUMNS.map((col) => {
+                  const count = project.stories.filter(
+                    (s) => s.column === col.id
+                  ).length;
+                  const limit = wipLimits[col.id] ?? null;
+                  const isOver = limit !== null && count > limit;
+                  return (
+                    <div
+                      key={col.id}
+                      className="px-3.5 py-2.5 flex items-center justify-between gap-3 bg-white"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-semibold text-slate-900">
+                          {col.title}
+                        </div>
+                        <div
+                          className={`text-[11px] font-mono tabular-nums ${
+                            isOver
+                              ? 'text-rose-600 font-semibold'
+                              : 'text-slate-500'
+                          }`}
+                        >
+                          Current: {count} {count === 1 ? 'story' : 'stories'}
+                          {isOver ? ' · Over limit' : ''}
+                        </div>
+                      </div>
+                      <input
+                        type="number"
+                        min={1}
+                        max={99}
+                        value={limit ?? ''}
+                        placeholder="No limit"
+                        onChange={(e) => {
+                          const raw = e.target.value.trim();
+                          if (!raw) {
+                            onUpdateWipLimit(col.id, null);
+                          } else {
+                            const num = Math.max(
+                              1,
+                              Math.min(99, Math.round(Number(raw)))
+                            );
+                            if (!Number.isNaN(num)) {
+                              onUpdateWipLimit(col.id, num);
+                            }
+                          }
+                        }}
+                        className="w-24 px-2.5 py-1 text-xs font-mono text-right border border-slate-300 rounded-md focus:outline-none focus:border-blue-600"
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => setWipModalOpen(false)}
+                  className="px-3.5 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800"
+                >
+                  Done
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

@@ -1,10 +1,12 @@
 import {
+  ColumnId,
   ColumnMeta,
   ConfluenceStickyNote,
   Epic,
   HistoricalSprint,
   ProjectState,
   RetroItem,
+  RoadmapIdea,
   StoryLabel,
 } from '../types/agile';
 
@@ -354,6 +356,104 @@ export const DEFAULT_CONFLUENCE_NOTES: ConfluenceStickyNote[] = [
   },
 ];
 
+export const DEFAULT_WIP_LIMITS: Partial<Record<ColumnId, number | null>> = {
+  'product-backlog': null,
+  'sprint-backlog': 5,
+  'in-progress': 3,
+  'review-qa': 2,
+  done: null,
+};
+
+export const DEFAULT_ROADMAP_IDEAS: RoadmapIdea[] = [
+  {
+    id: 'idea-1',
+    title: 'Improve discoverability of configuration options',
+    horizon: 'now',
+    priorityScore: 100,
+    goal: 'increase-csat',
+    deliveryPct: 25,
+  },
+  {
+    id: 'idea-2',
+    title: 'Sharing to non-technical users',
+    horizon: 'now',
+    priorityScore: 90,
+    goal: 'increase-csat',
+    deliveryPct: 13,
+  },
+  {
+    id: 'idea-3',
+    title: 'Improve performance of sharing feature',
+    horizon: 'now',
+    priorityScore: 78,
+    goal: 'increase-csat',
+    deliveryPct: 10,
+  },
+  {
+    id: 'idea-4',
+    title: 'New integration with video sharing platforms',
+    horizon: 'next',
+    priorityScore: 60,
+    goal: 'differentiate',
+  },
+  {
+    id: 'idea-5',
+    title: 'Dashboards for non-technical users',
+    horizon: 'next',
+    priorityScore: 55,
+    goal: 'increase-csat',
+  },
+  {
+    id: 'idea-6',
+    title: 'Better search',
+    horizon: 'next',
+    priorityScore: 45,
+    goal: 'increase-csat',
+  },
+  {
+    id: 'idea-7',
+    title: 'Improve evaluation and conversions',
+    horizon: 'later',
+    priorityScore: 34,
+    goal: 'improve-conversion',
+  },
+  {
+    id: 'idea-8',
+    title: 'Video capabilities',
+    horizon: 'later',
+    priorityScore: 27,
+    goal: 'differentiate',
+  },
+  {
+    id: 'idea-9',
+    title: 'Enterprise data residency',
+    horizon: 'later',
+    priorityScore: 8,
+    goal: 'improve-conversion',
+  },
+  {
+    id: 'idea-10',
+    title: 'Platform improvements',
+    horizon: 'later',
+    priorityScore: 7,
+    goal: 'improve-conversion',
+  },
+  {
+    id: 'idea-11',
+    title: 'First-time user guided checklist',
+    horizon: 'no-value',
+    priorityScore: 6,
+    goal: 'increase-csat',
+  },
+  {
+    id: 'idea-12',
+    title: 'Chat-bot support widget exploration',
+    horizon: 'no-value',
+    priorityScore: 6,
+    goal: 'differentiate',
+  },
+];
+
 export function createDefaultProjectState(): ProjectState {
   return {
     repoName: DEFAULT_REPO,
@@ -375,6 +475,10 @@ export function createDefaultProjectState(): ProjectState {
       ...n,
       stamps: n.stamps ? { ...n.stamps } : undefined,
     })),
+    wipLimits: { ...DEFAULT_WIP_LIMITS },
+    sprintPlanningNotes: {},
+    sprintPlanningChecks: {},
+    roadmapIdeas: DEFAULT_ROADMAP_IDEAS.map((i) => ({ ...i })),
     userStoryTemplate: DEFAULT_USER_STORY_TEMPLATE,
     submittedRepoUrl: `https://github.com/${DEFAULT_USERNAME}/${DEFAULT_REPO}/blob/main/.github/ISSUE_TEMPLATE/user-story.md`,
     exportedProofs: {},
