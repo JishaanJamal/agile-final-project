@@ -58,6 +58,52 @@ export interface UserStory {
   subtaskCount?: number;
   comments?: IssueComment[];
   timeLoggedHours?: number;
+  componentId?: string;
+}
+
+export interface JiraComponent {
+  id: string;
+  name: string;
+  description: string;
+  lead: string;
+}
+
+export type DeployEnvironment = 'development' | 'staging' | 'production';
+
+export type DeployStatus = 'succeeded' | 'in-progress' | 'rolled-back';
+
+export interface DeploymentRecord {
+  id: string;
+  version: string;
+  environment: DeployEnvironment;
+  status: DeployStatus;
+  deployedBy: string;
+  deployedAt: string;
+  commitRef: string;
+}
+
+export type IncidentSeverity = 'sev-1' | 'sev-2' | 'sev-3';
+
+export type IncidentStatus = 'open' | 'investigating' | 'mitigated' | 'resolved';
+
+export interface IncidentRecord {
+  id: string;
+  key: string;
+  title: string;
+  severity: IncidentSeverity;
+  status: IncidentStatus;
+  assignee: string;
+  service: string;
+  createdAt: string;
+}
+
+export interface SecurityCheckItem {
+  id: string;
+  title: string;
+  category: string;
+  severity: 'high' | 'medium' | 'low';
+  status: 'open' | 'in-review' | 'resolved';
+  owner: string;
 }
 
 export interface SprintConfig {
@@ -172,6 +218,7 @@ export interface ReleaseVersion {
 }
 
 export type WorkspaceView =
+  | 'jira'
   | 'roadmap'
   | 'backlog'
   | 'sprint-planning'
@@ -204,6 +251,10 @@ export interface ProjectState {
   epics?: Epic[];
   versions?: string[];
   releaseVersions?: ReleaseVersion[];
+  jiraComponents?: JiraComponent[];
+  deployments?: DeploymentRecord[];
+  incidents?: IncidentRecord[];
+  securityItems?: SecurityCheckItem[];
   historicalSprints?: HistoricalSprint[];
   retrospectiveItems?: RetroItem[];
   confluenceNotes?: ConfluenceStickyNote[];

@@ -28,6 +28,7 @@ import { CompleteSprintModal } from './components/CompleteSprintModal';
 import { ConfluenceDashboard } from './components/ConfluenceDashboard';
 import { DevPracticesView } from './components/DevPracticesView';
 import { IssuesNavigatorView } from './components/IssuesNavigatorView';
+import { JiraSoftwareHub } from './components/JiraSoftwareHub';
 import { KanbanBoard } from './components/KanbanBoard';
 import { ProductRolesView } from './components/ProductRolesView';
 import { ProductTriadsView } from './components/ProductTriadsView';
@@ -44,12 +45,16 @@ import { WorkspaceSettingsModal } from './components/WorkspaceSettingsModal';
 import {
   AVATAR_ASSET_PATH,
   DEFAULT_CONFLUENCE_NOTES,
+  DEFAULT_DEPLOYMENTS,
   DEFAULT_DISCOVERY_COMMENTS,
   DEFAULT_EPICS,
   DEFAULT_HISTORICAL_SPRINTS,
+  DEFAULT_INCIDENTS,
+  DEFAULT_JIRA_COMPONENTS,
   DEFAULT_RELEASE_VERSIONS,
   DEFAULT_RETRO_ITEMS,
   DEFAULT_ROADMAP_IDEAS,
+  DEFAULT_SECURITY_ITEMS,
   DEFAULT_VERSIONS,
   DEFAULT_WIP_LIMITS,
   createDefaultProjectState,
@@ -140,6 +145,18 @@ function loadInitialProject(): ProjectState {
       releaseVersions: Array.isArray(parsed.releaseVersions)
         ? parsed.releaseVersions
         : DEFAULT_RELEASE_VERSIONS.map((v) => ({ ...v })),
+      jiraComponents: Array.isArray(parsed.jiraComponents)
+        ? parsed.jiraComponents
+        : DEFAULT_JIRA_COMPONENTS.map((c) => ({ ...c })),
+      deployments: Array.isArray(parsed.deployments)
+        ? parsed.deployments
+        : DEFAULT_DEPLOYMENTS.map((d) => ({ ...d })),
+      incidents: Array.isArray(parsed.incidents)
+        ? parsed.incidents
+        : DEFAULT_INCIDENTS.map((i) => ({ ...i })),
+      securityItems: Array.isArray(parsed.securityItems)
+        ? parsed.securityItems
+        : DEFAULT_SECURITY_ITEMS.map((s) => ({ ...s })),
       productDiscoveryPublished: Boolean(parsed.productDiscoveryPublished),
       productDiscoveryComments: Array.isArray(parsed.productDiscoveryComments)
         ? parsed.productDiscoveryComments
@@ -159,52 +176,16 @@ const NAV_ITEMS: {
   icon: React.FC<{ className?: string }>;
 }[] = [
   {
-    id: 'roadmap',
-    label: 'Roadmap',
-    subtitle: 'Epics & Timeline',
-    icon: GanttChartSquare,
-  },
-  {
-    id: 'backlog',
-    label: 'Backlog',
-    subtitle: 'Epics, Sprint & Filters',
+    id: 'jira',
+    label: 'Jira Software',
+    subtitle: 'Full Suite · Plans, Ops & Discovery',
     icon: Layers,
-  },
-  {
-    id: 'sprint-planning',
-    label: 'Sprint Planning',
-    subtitle: 'Inputs, Loop & Outputs',
-    icon: RefreshCcw,
   },
   {
     id: 'board',
     label: 'Kanban Board',
     subtitle: 'Tasks 1, 2, 4, 5, 6, 7, 8',
     icon: Kanban,
-  },
-  {
-    id: 'issues',
-    label: 'Issues',
-    subtitle: 'JQL Search, Filters & CSV',
-    icon: ListChecks,
-  },
-  {
-    id: 'releases',
-    label: 'Releases',
-    subtitle: 'Versions & Deploy Progress',
-    icon: Package,
-  },
-  {
-    id: 'reports',
-    label: 'Reports',
-    subtitle: 'CFD, Workload & Time',
-    icon: BarChart3,
-  },
-  {
-    id: 'confluence',
-    label: 'Confluence Dashboard',
-    subtitle: 'Whiteboard & Sticky Notes',
-    icon: LayoutGrid,
   },
   {
     id: 'template',
@@ -217,6 +198,18 @@ const NAV_ITEMS: {
     label: 'Burndown Chart',
     subtitle: 'Task 9 · Sprint Progress',
     icon: TrendingDown,
+  },
+  {
+    id: 'confluence',
+    label: 'Confluence Dashboard',
+    subtitle: 'Whiteboard & Sticky Notes',
+    icon: LayoutGrid,
+  },
+  {
+    id: 'sprint-planning',
+    label: 'Sprint Planning',
+    subtitle: 'Inputs, Loop & Outputs',
+    icon: RefreshCcw,
   },
   {
     id: 'retrospective',
@@ -257,6 +250,7 @@ const NAV_ITEMS: {
 ];
 
 const VIEW_LABELS: Record<WorkspaceView, string> = {
+  jira: 'Jira Software',
   roadmap: 'Product Discovery & Roadmap',
   backlog: 'Backlog',
   'sprint-planning': 'Sprint Planning',
@@ -1078,6 +1072,297 @@ export default function App() {
 
         {/* Active View Viewport */}
         <main className="flex-1 min-h-0 overflow-hidden">
+          {activeView === 'jira' && (
+            <JiraSoftwareHub
+              project={project}
+              activeLens={activeLens}
+              onChangeLens={(lens) => {
+                setSelectedStory(null);
+                setActiveLens(lens);
+              }}
+              onSelectStory={setSelectedStory}
+              onCreateStory={handleCreateStory}
+              onMoveStory={handleMoveStory}
+              onExportScreenshot={handleExportTaskScreenshot}
+              onOpenSettings={() => setSettingsOpen(true)}
+              onOpenCompleteSprint={() => setCompleteSprintOpen(true)}
+              onAssignAllToUser={handleAssignAllToUser}
+              onAssignAllToSprint={handleAssignAllToSprint}
+              onUpdateWipLimit={handleUpdateWipLimit}
+              onCreateEpic={handleCreateEpic}
+              onDeleteEpic={handleDeleteEpic}
+              onAddIdea={(idea) => {
+                const newIdea: RoadmapIdea = {
+                  ...idea,
+                  id: `idea-${Date.now()}`,
+                };
+                setProject((prev) => ({
+                  ...prev,
+                  roadmapIdeas: [
+                    ...(prev.roadmapIdeas ?? DEFAULT_ROADMAP_IDEAS),
+                    newIdea,
+                  ],
+                }));
+                showToast(`Added idea "${newIdea.title}"`);
+              }}
+              onUpdateIdea={(ideaId, updates) =>
+                setProject((prev) => ({
+                  ...prev,
+                  roadmapIdeas: (
+                    prev.roadmapIdeas ?? DEFAULT_ROADMAP_IDEAS
+                  ).map((i) => (i.id === ideaId ? { ...i, ...updates } : i)),
+                }))
+              }
+              onDeleteIdea={(ideaId) => {
+                setProject((prev) => ({
+                  ...prev,
+                  roadmapIdeas: (
+                    prev.roadmapIdeas ?? DEFAULT_ROADMAP_IDEAS
+                  ).filter((i) => i.id !== ideaId),
+                }));
+                showToast('Removed roadmap idea');
+              }}
+              onToggleDiscoveryPublished={() => {
+                setProject((prev) => {
+                  const next = !prev.productDiscoveryPublished;
+                  showToast(
+                    next
+                      ? 'Published Product Discovery view'
+                      : 'Unpublished Product Discovery view'
+                  );
+                  return { ...prev, productDiscoveryPublished: next };
+                });
+              }}
+              onAddDiscoveryComment={(text) => {
+                setProject((prev) => ({
+                  ...prev,
+                  productDiscoveryComments: [
+                    ...(prev.productDiscoveryComments ??
+                      DEFAULT_DISCOVERY_COMMENTS),
+                    {
+                      id: `dc-${Date.now()}`,
+                      author: prev.displayName,
+                      text,
+                      createdAt: new Date().toISOString(),
+                    },
+                  ],
+                }));
+                showToast('Posted discovery comment');
+              }}
+              onDeleteDiscoveryComment={(commentId) => {
+                setProject((prev) => ({
+                  ...prev,
+                  productDiscoveryComments: (
+                    prev.productDiscoveryComments ??
+                    DEFAULT_DISCOVERY_COMMENTS
+                  ).filter((c) => c.id !== commentId),
+                }));
+                showToast('Removed discovery comment');
+              }}
+              onAddRelease={(release) => {
+                const newRel: ReleaseVersion = {
+                  ...release,
+                  id: `rel-${Date.now()}`,
+                };
+                setProject((prev) => ({
+                  ...prev,
+                  releaseVersions: [
+                    ...(prev.releaseVersions ?? DEFAULT_RELEASE_VERSIONS),
+                    newRel,
+                  ],
+                  versions: Array.from(
+                    new Set([...(prev.versions ?? DEFAULT_VERSIONS), newRel.name])
+                  ),
+                }));
+                showToast(`Created release ${newRel.name}`);
+              }}
+              onUpdateRelease={(releaseId, updates) =>
+                setProject((prev) => ({
+                  ...prev,
+                  releaseVersions: (
+                    prev.releaseVersions ?? DEFAULT_RELEASE_VERSIONS
+                  ).map((r) => (r.id === releaseId ? { ...r, ...updates } : r)),
+                }))
+              }
+              onDeleteRelease={(releaseId) => {
+                setProject((prev) => ({
+                  ...prev,
+                  releaseVersions: (
+                    prev.releaseVersions ?? DEFAULT_RELEASE_VERSIONS
+                  ).filter((r) => r.id !== releaseId),
+                }));
+                showToast('Removed release version');
+              }}
+              onUpdateStageNote={(stage, note) =>
+                setProject((prev) => ({
+                  ...prev,
+                  sprintPlanningNotes: {
+                    ...(prev.sprintPlanningNotes ?? {}),
+                    [stage]: note,
+                  },
+                }))
+              }
+              onToggleSprintCheck={(checkKey) =>
+                setProject((prev) => {
+                  const curr = prev.sprintPlanningChecks ?? {};
+                  return {
+                    ...prev,
+                    sprintPlanningChecks: {
+                      ...curr,
+                      [checkKey]: !curr[checkKey],
+                    },
+                  };
+                })
+              }
+              onUpdateStoryCompletedDay={(storyId, day) =>
+                setProject((prev) => ({
+                  ...prev,
+                  stories: prev.stories.map((s) =>
+                    s.id === storyId ? { ...s, completedDay: day } : s
+                  ),
+                }))
+              }
+              onUpdateCurrentDay={(day) =>
+                setProject((prev) => ({
+                  ...prev,
+                  sprint: { ...prev.sprint, currentDay: day },
+                }))
+              }
+              onAddHistoricalSprint={handleAddHistoricalSprint}
+              onUpdateHistoricalSprint={handleUpdateHistoricalSprint}
+              onDeleteHistoricalSprint={handleDeleteHistoricalSprint}
+              onAddConfluenceNote={handleAddConfluenceNote}
+              onUpdateConfluenceNote={handleUpdateConfluenceNote}
+              onDeleteConfluenceNote={handleDeleteConfluenceNote}
+              onMoveConfluenceNote={handleMoveConfluenceNote}
+              onToggleConfluenceStamp={handleToggleConfluenceStamp}
+              onDuplicateConfluenceNote={handleDuplicateConfluenceNote}
+              onClearConfluenceStamps={handleClearConfluenceStamps}
+              onSyncConfluenceFromKanban={handleSyncConfluenceFromKanban}
+              onAddComponent={(comp) => {
+                setProject((prev) => ({
+                  ...prev,
+                  jiraComponents: [
+                    ...(prev.jiraComponents ?? DEFAULT_JIRA_COMPONENTS),
+                    { ...comp, id: `comp-${Date.now()}` },
+                  ],
+                }));
+                showToast(`Created component "${comp.name}"`);
+              }}
+              onDeleteComponent={(compId) => {
+                setProject((prev) => ({
+                  ...prev,
+                  jiraComponents: (
+                    prev.jiraComponents ?? DEFAULT_JIRA_COMPONENTS
+                  ).filter((c) => c.id !== compId),
+                  stories: prev.stories.map((s) =>
+                    s.componentId === compId ? { ...s, componentId: undefined } : s
+                  ),
+                }));
+                showToast('Removed component');
+              }}
+              onAssignStoryComponent={(storyId, compId) =>
+                setProject((prev) => ({
+                  ...prev,
+                  stories: prev.stories.map((s) =>
+                    s.id === storyId ? { ...s, componentId: compId } : s
+                  ),
+                }))
+              }
+              onAddSecurityItem={(item) => {
+                setProject((prev) => ({
+                  ...prev,
+                  securityItems: [
+                    ...(prev.securityItems ?? DEFAULT_SECURITY_ITEMS),
+                    { ...item, id: `sec-${Date.now()}` },
+                  ],
+                }));
+                showToast('Added security check');
+              }}
+              onUpdateSecurityStatus={(id, status) =>
+                setProject((prev) => ({
+                  ...prev,
+                  securityItems: (
+                    prev.securityItems ?? DEFAULT_SECURITY_ITEMS
+                  ).map((item) => (item.id === id ? { ...item, status } : item)),
+                }))
+              }
+              onDeleteSecurityItem={(id) => {
+                setProject((prev) => ({
+                  ...prev,
+                  securityItems: (
+                    prev.securityItems ?? DEFAULT_SECURITY_ITEMS
+                  ).filter((item) => item.id !== id),
+                }));
+                showToast('Removed security check');
+              }}
+              onAddDeployment={(dep) => {
+                setProject((prev) => ({
+                  ...prev,
+                  deployments: [
+                    {
+                      ...dep,
+                      id: `dep-${Date.now()}`,
+                      deployedAt: new Date().toISOString(),
+                    },
+                    ...(prev.deployments ?? DEFAULT_DEPLOYMENTS),
+                  ],
+                }));
+                showToast(`Logged deployment ${dep.version} → ${dep.environment}`);
+              }}
+              onUpdateDeploymentStatus={(id, status) =>
+                setProject((prev) => ({
+                  ...prev,
+                  deployments: (prev.deployments ?? DEFAULT_DEPLOYMENTS).map(
+                    (d) => (d.id === id ? { ...d, status } : d)
+                  ),
+                }))
+              }
+              onAddIncident={(inc) => {
+                setProject((prev) => {
+                  const list = prev.incidents ?? DEFAULT_INCIDENTS;
+                  const nextNum = 105 + list.length;
+                  return {
+                    ...prev,
+                    incidents: [
+                      {
+                        ...inc,
+                        id: `inc-${Date.now()}`,
+                        key: `INC-${nextNum}`,
+                        createdAt: new Date().toISOString(),
+                      },
+                      ...list,
+                    ],
+                  };
+                });
+                showToast('Logged incident');
+              }}
+              onUpdateIncidentStatus={(id, status) =>
+                setProject((prev) => ({
+                  ...prev,
+                  incidents: (prev.incidents ?? DEFAULT_INCIDENTS).map((i) =>
+                    i.id === id ? { ...i, status } : i
+                  ),
+                }))
+              }
+              onDeleteIncident={(id) => {
+                setProject((prev) => ({
+                  ...prev,
+                  incidents: (prev.incidents ?? DEFAULT_INCIDENTS).filter(
+                    (i) => i.id !== id
+                  ),
+                }));
+                showToast('Removed incident');
+              }}
+              onNotify={showToast}
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => {
+                setSelectedStory(null);
+                setScreenshotMode((v) => !v);
+              }}
+            />
+          )}
+
           {activeView === 'roadmap' && (
             <RoadmapView
               project={project}

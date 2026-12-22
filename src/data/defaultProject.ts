@@ -2,13 +2,17 @@ import {
   ColumnId,
   ColumnMeta,
   ConfluenceStickyNote,
+  DeploymentRecord,
   Epic,
   HistoricalSprint,
+  IncidentRecord,
   IssueComment,
+  JiraComponent,
   ProjectState,
   ReleaseVersion,
   RetroItem,
   RoadmapIdea,
+  SecurityCheckItem,
   StoryLabel,
 } from '../types/agile';
 
@@ -604,6 +608,121 @@ export const DEFAULT_RELEASE_VERSIONS: ReleaseVersion[] = [
   },
 ];
 
+export const DEFAULT_JIRA_COMPONENTS: JiraComponent[] = [
+  {
+    id: 'comp-api',
+    name: 'Counter API',
+    description: 'HTTP CRUD handlers, validation, and OpenAPI specs.',
+    lead: DEFAULT_USERNAME,
+  },
+  {
+    id: 'comp-storage',
+    name: 'Persistence',
+    description: 'Durable counter storage adapters and restart recovery.',
+    lead: 'priya-nair',
+  },
+  {
+    id: 'comp-devops',
+    name: 'CI/CD & Cloud',
+    description: 'Docker image builds, automated linting, and cloud deploys.',
+    lead: 'david-chen',
+  },
+  {
+    id: 'comp-qa',
+    name: 'QA & BDD Specs',
+    description: 'Gherkin acceptance tests and regression verification.',
+    lead: DEFAULT_USERNAME,
+  },
+];
+
+export const DEFAULT_DEPLOYMENTS: DeploymentRecord[] = [
+  {
+    id: 'dep-1',
+    version: 'v1.0',
+    environment: 'production',
+    status: 'succeeded',
+    deployedBy: DEFAULT_USERNAME,
+    deployedAt: '2026-12-09T15:20:00Z',
+    commitRef: 'a4f92c1',
+  },
+  {
+    id: 'dep-2',
+    version: 'v1.1',
+    environment: 'staging',
+    status: 'succeeded',
+    deployedBy: 'priya-nair',
+    deployedAt: '2026-12-10T08:45:00Z',
+    commitRef: 'c71d0be',
+  },
+  {
+    id: 'dep-3',
+    version: 'v1.1',
+    environment: 'development',
+    status: 'in-progress',
+    deployedBy: 'david-chen',
+    deployedAt: '2026-12-10T10:12:00Z',
+    commitRef: 'e923fa4',
+  },
+];
+
+export const DEFAULT_INCIDENTS: IncidentRecord[] = [
+  {
+    id: 'inc-1',
+    key: 'INC-104',
+    title: 'Elevated p95 latency on GET /counters list query',
+    severity: 'sev-2',
+    status: 'investigating',
+    assignee: DEFAULT_USERNAME,
+    service: 'Counter API',
+    createdAt: '2026-12-10T07:30:00Z',
+  },
+  {
+    id: 'inc-2',
+    key: 'INC-103',
+    title: 'Staging health check briefly timed out during secret rotation',
+    severity: 'sev-3',
+    status: 'resolved',
+    assignee: 'david-chen',
+    service: 'CI/CD & Cloud',
+    createdAt: '2026-12-09T18:10:00Z',
+  },
+];
+
+export const DEFAULT_SECURITY_ITEMS: SecurityCheckItem[] = [
+  {
+    id: 'sec-1',
+    title: 'Enforce HTTPS TLS 1.3 across all public API routes',
+    category: 'Transport Security',
+    severity: 'high',
+    status: 'resolved',
+    owner: DEFAULT_USERNAME,
+  },
+  {
+    id: 'sec-2',
+    title: 'Rotate staging DB credentials automatically every 30 days',
+    category: 'Secrets Management',
+    severity: 'high',
+    status: 'in-review',
+    owner: 'david-chen',
+  },
+  {
+    id: 'sec-3',
+    title: 'Validate counter name path parameter length and charset',
+    category: 'Input Validation',
+    severity: 'medium',
+    status: 'open',
+    owner: 'priya-nair',
+  },
+  {
+    id: 'sec-4',
+    title: 'Pin Docker base image digest in production Dockerfile',
+    category: 'Supply Chain',
+    severity: 'low',
+    status: 'open',
+    owner: 'david-chen',
+  },
+];
+
 export function createDefaultProjectState(): ProjectState {
   return {
     repoName: DEFAULT_REPO,
@@ -620,6 +739,10 @@ export function createDefaultProjectState(): ProjectState {
     epics: DEFAULT_EPICS.map((e) => ({ ...e })),
     versions: [...DEFAULT_VERSIONS],
     releaseVersions: DEFAULT_RELEASE_VERSIONS.map((v) => ({ ...v })),
+    jiraComponents: DEFAULT_JIRA_COMPONENTS.map((c) => ({ ...c })),
+    deployments: DEFAULT_DEPLOYMENTS.map((d) => ({ ...d })),
+    incidents: DEFAULT_INCIDENTS.map((i) => ({ ...i })),
+    securityItems: DEFAULT_SECURITY_ITEMS.map((s) => ({ ...s })),
     historicalSprints: DEFAULT_HISTORICAL_SPRINTS.map((s) => ({ ...s })),
     retrospectiveItems: DEFAULT_RETRO_ITEMS.map((item) => ({ ...item })),
     confluenceNotes: DEFAULT_CONFLUENCE_NOTES.map((n) => ({
