@@ -4,6 +4,7 @@ import {
   Camera,
   CheckCircle2,
   Download,
+  Filter,
   Maximize2,
   Minimize2,
   Plus,
@@ -248,6 +249,69 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   return (
     <div className="flex flex-col h-full min-h-0">
+      {/* Prominent Active Assignee Filter Banner at the Very Top of the Kanban Board */}
+      <div
+        className={`flex flex-wrap items-center justify-between gap-3 px-4 xl:px-5 py-2 border-b transition-colors ${
+          assigneeFilter !== 'all'
+            ? 'bg-blue-50 border-blue-200'
+            : 'bg-slate-50 border-slate-200'
+        }`}
+      >
+        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
+          {assigneeFilter !== 'all' ? (
+            <>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-700 text-white text-xs font-semibold rounded-md shrink-0">
+                <Filter className="w-3.5 h-3.5 shrink-0" />
+                <span>
+                  Filtered by assignee:{' '}
+                  <span className="font-mono">{assigneeFilter}</span>
+                </span>
+              </span>
+              <span className="text-xs font-medium text-blue-950 tabular-nums">
+                Showing {filteredStories.length} of {project.stories.length}{' '}
+                stories assigned to{' '}
+                <span className="font-mono font-semibold">
+                  @{assigneeFilter}
+                </span>
+              </span>
+            </>
+          ) : (
+            <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
+              <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+              Showing all stories (no assignee filter applied)
+            </span>
+          )}
+        </div>
+
+        <div className="flex items-center gap-2 shrink-0">
+          {assigneeFilter !== 'all' ? (
+            <button
+              type="button"
+              onClick={() => {
+                setAssigneeFilter('all');
+                setSearchQuery('');
+              }}
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-900 bg-white border border-blue-300 rounded-md hover:bg-blue-100 transition-colors whitespace-nowrap"
+            >
+              <X className="w-3.5 h-3.5" />
+              Clear Assignee Filter
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => {
+                setAssigneeFilter(project.githubUsername);
+                setSearchQuery(`assignee:@${project.githubUsername}`);
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors whitespace-nowrap"
+            >
+              <Filter className="w-3.5 h-3.5" />
+              Filter by assignee: {project.githubUsername}
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Compact Sprint & Auditable Summary Header — always visible, zero bloat */}
       <div
         className={`flex flex-wrap items-center justify-between gap-3 px-4 xl:px-5 py-2.5 bg-white border-b border-slate-200 transition-colors ${

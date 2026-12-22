@@ -296,32 +296,26 @@ export async function exportKanbanBoardScreenshot(
       filterBoxY + 19
     );
 
-    // Active Assignee Dropdown Box next to Filter Field
-    const dropX = filterBoxX + filterBoxW + 10;
-    const dropW = 215;
-    drawRoundedRect(ctx, dropX, filterBoxY, dropW, filterBoxH, 5);
-    ctx.fillStyle = '#FFFFFF';
+    // Prominent "Filtered by assignee: jamal-ahmed" active filter badge
+    const badgeX = filterBoxX + filterBoxW + 10;
+    const badgeText = `Filtered by assignee: ${project.githubUsername}`;
+    ctx.font = '700 12px "Plus Jakarta Sans", -apple-system, sans-serif';
+    const badgeW = ctx.measureText(badgeText).width + 26;
+    drawRoundedRect(ctx, badgeX, filterBoxY, badgeW, filterBoxH, 5);
+    ctx.fillStyle = '#1D4ED8';
     ctx.fill();
-    ctx.strokeStyle = lens === 'task-7' ? '#1D4ED8' : '#CBD5E1';
-    ctx.lineWidth = lens === 'task-7' ? 1.5 : 1;
-    ctx.stroke();
 
-    ctx.fillStyle = '#1E3A8A';
-    ctx.font = '600 11.5px "JetBrains Mono", monospace';
-    ctx.fillText(
-      `Assignee: @${project.githubUsername}`,
-      dropX + 10,
-      filterBoxY + 19
-    );
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(badgeText, badgeX + 13, filterBoxY + 19);
 
     // Right-aligned audit status summary
     ctx.fillStyle = '#1E293B';
     ctx.font = '600 12px "Plus Jakarta Sans", -apple-system, sans-serif';
     const rightSummary =
       lens === 'task-7'
-        ? `Filter Active: Showing ${assignedCount}/${project.stories.length} stories assigned to @${project.githubUsername} across all 5 columns`
+        ? `Showing ${assignedCount}/${project.stories.length} stories assigned to @${project.githubUsername} across all 5 columns`
         : `5/5 Columns  ·  ${labeledCount}/${project.stories.length} Labeled  ·  ${activeEstimated}/${activeStories.length} In Progress & Done Est.  ·  ${sprintedCount}/${project.stories.length} in ${project.sprint.title}`;
-    ctx.fillText(rightSummary, dropX + dropW + 18, headerHeight + 28);
+    ctx.fillText(rightSummary, badgeX + badgeW + 16, headerHeight + 28);
   }
 
   // 5 Columns Grid — ALL 5 columns completely inside canvas with balanced spacing
