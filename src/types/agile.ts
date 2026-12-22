@@ -131,6 +131,13 @@ export type RoadmapIdeaGoal =
   | 'differentiate'
   | 'improve-conversion';
 
+export interface IdeaInsight {
+  id: string;
+  text: string;
+  author: string;
+  createdAt: string;
+}
+
 export interface RoadmapIdea {
   id: string;
   title: string;
@@ -139,6 +146,12 @@ export interface RoadmapIdea {
   goal: RoadmapIdeaGoal;
   deliveryPct?: number;
   notes?: string;
+  bet?: string;
+  impact?: number; // 1-5
+  effort?: number; // 1-5
+  insightsCount?: number;
+  insightNotes?: IdeaInsight[];
+  triaged?: boolean;
 }
 
 export interface IssueComment {
@@ -172,6 +185,7 @@ export type WorkspaceView =
   | 'retrospective'
   | 'team-phases'
   | 'triads'
+  | 'product-roles'
   | 'dev-practices'
   | 'audit';
 
@@ -199,6 +213,8 @@ export interface ProjectState {
   sprintPlanningNotes?: Partial<Record<SprintPlanStageId, string>>;
   sprintPlanningChecks?: Record<string, boolean>;
   roadmapIdeas?: RoadmapIdea[];
+  productDiscoveryPublished?: boolean;
+  productDiscoveryComments?: IssueComment[];
   stories: UserStory[];
   userStoryTemplate: string;
   submittedRepoUrl: string;

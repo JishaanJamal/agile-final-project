@@ -4,13 +4,26 @@ import {
   ChevronRight,
   Columns3,
   GanttChartSquare,
+  GitFork,
+  Globe,
+  Inbox,
+  Info,
+  Lightbulb,
+  MessageSquare,
   Plus,
+  ScatterChart,
   Search,
+  Share2,
   SlidersHorizontal,
   Trash2,
   X,
 } from 'lucide-react';
-import { DEFAULT_EPICS, DEFAULT_ROADMAP_IDEAS } from '../data/defaultProject';
+import {
+  DEFAULT_DISCOVERY_BETS,
+  DEFAULT_DISCOVERY_COMMENTS,
+  DEFAULT_EPICS,
+  DEFAULT_ROADMAP_IDEAS,
+} from '../data/defaultProject';
 import {
   Epic,
   EpicColor,
@@ -25,6 +38,12 @@ import {
   IssueTypeIcon,
   getIssueKey,
 } from './IssueMetaIcons';
+import {
+  AllIdeasTableView,
+  EffortImpactMatrixView,
+  IdeaIntakeView,
+  OpportunitySolutionTreeView,
+} from './ProductDiscoveryViews';
 
 interface RoadmapViewProps {
   project: ProjectState;
@@ -36,6 +55,10 @@ interface RoadmapViewProps {
     updates: Partial<Omit<RoadmapIdea, 'id'>>
   ) => void;
   onDeleteIdea: (ideaId: string) => void;
+  onTogglePublished?: () => void;
+  onAddDiscoveryComment?: (text: string) => void;
+  onDeleteDiscoveryComment?: (commentId: string) => void;
+  onNotify?: (msg: string) => void;
 }
 
 const EPIC_COLORS: EpicColor[] = ['blue', 'emerald', 'violet', 'amber', 'slate'];
@@ -124,9 +147,18 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   onAddIdea,
   onUpdateIdea,
   onDeleteIdea,
+  onTogglePublished,
+  onAddDiscoveryComment,
+  onDeleteDiscoveryComment,
+  onNotify,
 }) => {
-  // Mode switch: Product Discovery Idea Board vs Epics Gantt Timeline
-  const [mode, setMode] = useState<'ideas' | 'timeline'>('ideas');
+  // Full Jira Product Discovery view suite
+  const [mode, setMode] = useState<
+    'intake' | 'all-ideas' | 'ideas' | 'tree' | 'matrix' | 'timeline'
+  >('all-ideas');
+  const [aboutOpen, setAboutOpen] = useState(false);
+  const [commentsOpen, setCommentsOpen] = useState(false);
+  const [commentDraft, setCommentDraft] = useState('');
 
   // Idea Board filters & display
   const [ideaSearch, setIdeaSearch] = useState('');
@@ -160,6 +192,11 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
   const epics = project.epics ?? DEFAULT_EPICS;
   const ideas = project.roadmapIdeas ?? DEFAULT_ROADMAP_IDEAS;
+  const intakeCount = ideas.filter((i) => i.triaged === false).length;
+  const triagedCount = ideas.filter((i) => i.triaged !== false).length;
+  const discoveryComments =
+    project.productDiscoveryComments ?? DEFAULT_DISCOVERY_COMMENTS;
+  const isPublished = Boolean(project.productDiscoveryPublished);
 
   const filteredIdeas = useMemo(() => {
     const q = ideaSearch.trim().toLowerCase();
@@ -250,46 +287,89 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   return (
     <div className="h-full overflow-y-auto bg-white">
       <div className="max-w-[1440px] mx-auto px-6 py-5 space-y-5">
-        {/* Top Header */}
+        {/* Top Header matching Jira Product Discovery */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
+          <div className="min-w-0">
             <div className="text-xs text-slate-500">
-              Projects / <span className="font-mono">{project.repoName}</span>
+              Projects / <span className="font-mono">{project.repoName}</span> /
+              Product Discovery
             </div>
-            <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-slate-900">
-              Roadmap
-            </h1>
+            <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
+              <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+                {mode === 'intake'
+                  ? 'Idea intake'
+                  : mode === 'all-ideas'
+                    ? 'All ideas (triaged)'
+                    : mode === 'ideas'
+                      ? 'Now / Next / Later'
+                      : mode === 'tree'
+                        ? 'Opportunity / Solution tree'
+                        : mode === 'matrix'
+                          ? 'Effort vs Impact'
+                          : 'Product timeline'}
+              </h1>
+              <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 font-mono text-[11px] font-medium tabular-nums">
+                {mode === 'intake'
+                  ? `${intakeCount} waiting`
+                  : mode === 'timeline'
+                    ? `${epics.length} epics`
+                    : `${triagedCount} ideas`}
+              </span>
+              {isPublished && (
+                <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[11px] font-semibold">
+                  Published
+                </span>
+              )}
+            </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            {/* Switch between Now/Next/Later Idea Board & Timeline Gantt */}
-            <div className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setAboutOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50"
+            >
+              <Info className="w-3.5 h-3.5 text-slate-500" />
+              About
+            </button>
+            <button
+              type="button"
+              onClick={() => setCommentsOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50"
+            >
+              <MessageSquare className="w-3.5 h-3.5 text-slate-500" />
+              Comments
+              <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 font-mono text-[10px]">
+                {discoveryComments.length}
+              </span>
+            </button>
+            {onTogglePublished && (
               <button
                 type="button"
-                onClick={() => setMode('ideas')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-medium transition-colors ${
-                  mode === 'ideas'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
+                onClick={onTogglePublished}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors ${
+                  isPublished
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
                 }`}
               >
-                <Columns3 className="w-3.5 h-3.5" />
-                Idea Board
+                <Globe className="w-3.5 h-3.5" />
+                {isPublished ? 'Published' : 'Publish'}
               </button>
-              <button
-                type="button"
-                onClick={() => setMode('timeline')}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-medium transition-colors ${
-                  mode === 'timeline'
-                    ? 'bg-white text-slate-900 shadow-xs'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <GanttChartSquare className="w-3.5 h-3.5" />
-                Timeline
-              </button>
-            </div>
-
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                const summary = `${project.repoName} Product Discovery: ${triagedCount} triaged ideas, ${intakeCount} in intake, ${epics.length} roadmap epics.`;
+                navigator.clipboard?.writeText(summary).catch(() => {});
+                onNotify?.('Copied Product Discovery summary to clipboard');
+              }}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50"
+              aria-label="Share discovery summary"
+            >
+              <Share2 className="w-3.5 h-3.5" />
+              Share
+            </button>
             {mode === 'timeline' && (
               <button
                 type="button"
@@ -303,7 +383,117 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
           </div>
         </div>
 
-        {/* Mode 1: Jira Product Discovery Now / Next / Later Roadmap Board */}
+        {/* Optional About Strip */}
+        {aboutOpen && (
+          <div className="rounded-lg border border-blue-200 bg-blue-50/50 px-4 py-3 flex items-start justify-between gap-4 text-xs text-slate-700">
+            <p className="leading-relaxed">
+              <strong>Jira Product Discovery</strong> connects raw idea intake,
+              impact/effort scoring, strategic bets, and Opportunity/Solution
+              trees directly to your delivery timeline for{' '}
+              <span className="font-mono">{project.repoName}</span>. Click any
+              dot to adjust Impact or Effort and recalculate its formula{' '}
+              <span className="font-mono italic">fx Impact Score</span> live.
+            </p>
+            <button
+              type="button"
+              onClick={() => setAboutOpen(false)}
+              className="p-0.5 text-slate-400 hover:text-slate-700 shrink-0"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* 6-View Product Discovery Bar */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 border-b border-slate-200">
+          {(
+            [
+              {
+                id: 'intake',
+                label: 'Idea intake',
+                icon: Inbox,
+                badge: intakeCount > 0 ? intakeCount : undefined,
+              },
+              {
+                id: 'all-ideas',
+                label: 'All ideas (triaged)',
+                icon: Lightbulb,
+              },
+              { id: 'ideas', label: 'Now/Next/Later', icon: Columns3 },
+              {
+                id: 'tree',
+                label: 'Opportunity/Solution tree',
+                icon: GitFork,
+              },
+              { id: 'matrix', label: 'Effort vs Impact', icon: ScatterChart },
+              {
+                id: 'timeline',
+                label: 'Product timeline',
+                icon: GanttChartSquare,
+              },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = mode === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setMode(tab.id)}
+                className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-t-md border-b-2 whitespace-nowrap transition-colors ${
+                  active
+                    ? 'border-blue-700 text-blue-800 bg-blue-50/60'
+                    : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5" />
+                {tab.label}
+                {'badge' in tab && tab.badge !== undefined && (
+                  <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-mono text-[10px]">
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Discovery Views */}
+        {mode === 'intake' && (
+          <IdeaIntakeView
+            ideas={ideas}
+            onAddIdea={onAddIdea}
+            onUpdateIdea={onUpdateIdea}
+            onDeleteIdea={onDeleteIdea}
+          />
+        )}
+
+        {mode === 'all-ideas' && (
+          <AllIdeasTableView
+            ideas={ideas}
+            authorName={project.displayName}
+            onAddIdea={onAddIdea}
+            onUpdateIdea={onUpdateIdea}
+            onDeleteIdea={onDeleteIdea}
+            onEditIdea={setEditingIdea}
+          />
+        )}
+
+        {mode === 'tree' && (
+          <OpportunitySolutionTreeView
+            ideas={ideas}
+            onEditIdea={setEditingIdea}
+          />
+        )}
+
+        {mode === 'matrix' && (
+          <EffortImpactMatrixView
+            ideas={ideas}
+            onEditIdea={setEditingIdea}
+          />
+        )}
+
+        {/* Mode: Jira Product Discovery Now / Next / Later Roadmap Board */}
         {mode === 'ideas' && (
           <div className="space-y-4">
             {/* Toolbar matching screenshot */}
@@ -1050,6 +1240,68 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   />
                 </div>
               </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium text-slate-600 mb-1">
+                    Strategic Bet
+                  </label>
+                  <select
+                    value={editingIdea.bet ?? DEFAULT_DISCOVERY_BETS[0]}
+                    onChange={(e) =>
+                      setEditingIdea({ ...editingIdea, bet: e.target.value })
+                    }
+                    className="w-full px-2 py-1.5 border border-slate-300 rounded-md"
+                  >
+                    {DEFAULT_DISCOVERY_BETS.map((b) => (
+                      <option key={b} value={b}>
+                        {b}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-600 mb-1">
+                    Impact (1–5)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={editingIdea.impact ?? 3}
+                    onChange={(e) =>
+                      setEditingIdea({
+                        ...editingIdea,
+                        impact: Math.max(
+                          1,
+                          Math.min(5, Number(e.target.value) || 3)
+                        ),
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 rounded-md"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium text-slate-600 mb-1">
+                    Effort (1–5)
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={5}
+                    value={editingIdea.effort ?? 3}
+                    onChange={(e) =>
+                      setEditingIdea({
+                        ...editingIdea,
+                        effort: Math.max(
+                          1,
+                          Math.min(5, Number(e.target.value) || 3)
+                        ),
+                      })
+                    }
+                    className="w-full px-2.5 py-1.5 font-mono border border-slate-300 rounded-md"
+                  />
+                </div>
+              </div>
             </div>
             <div className="flex items-center justify-between pt-2 border-t border-slate-100">
               <button
@@ -1080,6 +1332,9 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                       goal: editingIdea.goal,
                       priorityScore: editingIdea.priorityScore,
                       deliveryPct: editingIdea.deliveryPct,
+                      bet: editingIdea.bet,
+                      impact: editingIdea.impact,
+                      effort: editingIdea.effort,
                     });
                     setEditingIdea(null);
                   }}
@@ -1090,6 +1345,98 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
               </div>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Discovery Comments Slide-over Drawer */}
+      {commentsOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-slate-900/35 flex justify-end"
+          onClick={() => setCommentsOpen(false)}
+        >
+          <aside
+            className="w-full max-w-sm bg-white h-full border-l border-slate-200 shadow-2xl flex flex-col"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <MessageSquare className="w-4 h-4 text-blue-700" />
+                <h3 className="text-sm font-bold text-slate-900">
+                  Discovery Comments ({discoveryComments.length})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCommentsOpen(false)}
+                className="p-1 rounded text-slate-400 hover:text-slate-700"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5 space-y-3">
+              {discoveryComments.length === 0 ? (
+                <p className="text-xs text-slate-500 italic">
+                  No comments yet — share prioritization context with the team.
+                </p>
+              ) : (
+                discoveryComments.map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-lg border border-slate-200 bg-slate-50/70 p-3 space-y-1.5 text-xs"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-slate-900">
+                        {c.author}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-[10.5px] text-slate-500">
+                          {new Date(c.createdAt).toLocaleDateString()}
+                        </span>
+                        {onDeleteDiscoveryComment && (
+                          <button
+                            type="button"
+                            onClick={() => onDeleteDiscoveryComment(c.id)}
+                            className="text-slate-300 hover:text-rose-600"
+                            aria-label="Delete comment"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="text-slate-700 leading-relaxed">{c.text}</p>
+                  </div>
+                ))
+              )}
+            </div>
+            {onAddDiscoveryComment && (
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!commentDraft.trim()) return;
+                  onAddDiscoveryComment(commentDraft.trim());
+                  setCommentDraft('');
+                }}
+                className="p-4 border-t border-slate-200 space-y-2 bg-white"
+              >
+                <textarea
+                  rows={2}
+                  value={commentDraft}
+                  onChange={(e) => setCommentDraft(e.target.value)}
+                  placeholder="Add a comment on prioritization or bets..."
+                  className="w-full px-2.5 py-2 text-xs border border-slate-300 rounded-md focus:outline-none focus:border-blue-600"
+                />
+                <div className="flex justify-end">
+                  <button
+                    type="submit"
+                    className="px-3.5 py-1.5 text-xs font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-md"
+                  >
+                    Post comment
+                  </button>
+                </div>
+              </form>
+            )}
+          </aside>
         </div>
       )}
     </div>

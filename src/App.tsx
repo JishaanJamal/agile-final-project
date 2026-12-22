@@ -4,6 +4,7 @@ import {
   Boxes,
   CheckCircle2,
   ClipboardCheck,
+  Compass,
   FileCode2,
   GanttChartSquare,
   Kanban,
@@ -28,6 +29,7 @@ import { ConfluenceDashboard } from './components/ConfluenceDashboard';
 import { DevPracticesView } from './components/DevPracticesView';
 import { IssuesNavigatorView } from './components/IssuesNavigatorView';
 import { KanbanBoard } from './components/KanbanBoard';
+import { ProductRolesView } from './components/ProductRolesView';
 import { ProductTriadsView } from './components/ProductTriadsView';
 import { ReleasesView } from './components/ReleasesView';
 import { ReportsView } from './components/ReportsView';
@@ -42,6 +44,7 @@ import { WorkspaceSettingsModal } from './components/WorkspaceSettingsModal';
 import {
   AVATAR_ASSET_PATH,
   DEFAULT_CONFLUENCE_NOTES,
+  DEFAULT_DISCOVERY_COMMENTS,
   DEFAULT_EPICS,
   DEFAULT_HISTORICAL_SPRINTS,
   DEFAULT_RELEASE_VERSIONS,
@@ -137,6 +140,10 @@ function loadInitialProject(): ProjectState {
       releaseVersions: Array.isArray(parsed.releaseVersions)
         ? parsed.releaseVersions
         : DEFAULT_RELEASE_VERSIONS.map((v) => ({ ...v })),
+      productDiscoveryPublished: Boolean(parsed.productDiscoveryPublished),
+      productDiscoveryComments: Array.isArray(parsed.productDiscoveryComments)
+        ? parsed.productDiscoveryComments
+        : DEFAULT_DISCOVERY_COMMENTS.map((c) => ({ ...c })),
       avatarUrl: parsed.avatarUrl || AVATAR_ASSET_PATH,
       exportedProofs: parsed.exportedProofs ?? {},
     };
@@ -230,6 +237,12 @@ const NAV_ITEMS: {
     icon: Network,
   },
   {
+    id: 'product-roles',
+    label: 'PM vs PO & History',
+    subtitle: 'Roles & 1931–2001 Timeline',
+    icon: Compass,
+  },
+  {
     id: 'dev-practices',
     label: 'Dev Practices',
     subtitle: 'Agile, DevOps, CI/CD & Microservices',
@@ -244,7 +257,7 @@ const NAV_ITEMS: {
 ];
 
 const VIEW_LABELS: Record<WorkspaceView, string> = {
-  roadmap: 'Roadmap',
+  roadmap: 'Product Discovery & Roadmap',
   backlog: 'Backlog',
   'sprint-planning': 'Sprint Planning',
   board: 'Kanban Board',
@@ -257,6 +270,7 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   retrospective: 'Sprint Retrospective',
   'team-phases': 'Phases of Group Development',
   triads: 'Product Triads',
+  'product-roles': 'PM vs PO & History',
   'dev-practices': 'Effective Software Development',
   audit: 'Submission Audit',
 };
@@ -1100,6 +1114,44 @@ export default function App() {
                 }));
                 showToast('Removed roadmap idea');
               }}
+              onTogglePublished={() => {
+                setProject((prev) => {
+                  const next = !prev.productDiscoveryPublished;
+                  showToast(
+                    next
+                      ? 'Published Product Discovery view'
+                      : 'Unpublished Product Discovery view'
+                  );
+                  return { ...prev, productDiscoveryPublished: next };
+                });
+              }}
+              onAddDiscoveryComment={(text) => {
+                setProject((prev) => ({
+                  ...prev,
+                  productDiscoveryComments: [
+                    ...(prev.productDiscoveryComments ??
+                      DEFAULT_DISCOVERY_COMMENTS),
+                    {
+                      id: `dc-${Date.now()}`,
+                      author: prev.displayName,
+                      text,
+                      createdAt: new Date().toISOString(),
+                    },
+                  ],
+                }));
+                showToast('Posted discovery comment');
+              }}
+              onDeleteDiscoveryComment={(commentId) => {
+                setProject((prev) => ({
+                  ...prev,
+                  productDiscoveryComments: (
+                    prev.productDiscoveryComments ??
+                    DEFAULT_DISCOVERY_COMMENTS
+                  ).filter((c) => c.id !== commentId),
+                }));
+                showToast('Removed discovery comment');
+              }}
+              onNotify={showToast}
             />
           )}
 
@@ -1327,6 +1379,14 @@ export default function App() {
 
           {activeView === 'triads' && (
             <ProductTriadsView
+              project={project}
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
+            />
+          )}
+
+          {activeView === 'product-roles' && (
+            <ProductRolesView
               project={project}
               screenshotMode={screenshotMode}
               onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
