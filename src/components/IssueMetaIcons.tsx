@@ -17,6 +17,7 @@ export const EPIC_COLOR_STYLES: Record<
     bg: string;
     text: string;
     border: string;
+    solid: string;
     bar: string;
     barSoft: string;
     dot: string;
@@ -26,6 +27,7 @@ export const EPIC_COLOR_STYLES: Record<
     bg: 'bg-blue-50',
     text: 'text-blue-800',
     border: 'border-blue-200',
+    solid: 'bg-blue-600 text-white border-blue-600',
     bar: 'bg-blue-600',
     barSoft: 'bg-blue-100',
     dot: '#1D4ED8',
@@ -34,6 +36,7 @@ export const EPIC_COLOR_STYLES: Record<
     bg: 'bg-emerald-50',
     text: 'text-emerald-800',
     border: 'border-emerald-200',
+    solid: 'bg-emerald-600 text-white border-emerald-600',
     bar: 'bg-emerald-600',
     barSoft: 'bg-emerald-100',
     dot: '#059669',
@@ -42,6 +45,7 @@ export const EPIC_COLOR_STYLES: Record<
     bg: 'bg-violet-50',
     text: 'text-violet-800',
     border: 'border-violet-200',
+    solid: 'bg-violet-600 text-white border-violet-600',
     bar: 'bg-violet-600',
     barSoft: 'bg-violet-100',
     dot: '#7C3AED',
@@ -50,6 +54,7 @@ export const EPIC_COLOR_STYLES: Record<
     bg: 'bg-amber-50',
     text: 'text-amber-800',
     border: 'border-amber-200',
+    solid: 'bg-amber-400 text-amber-950 border-amber-400',
     bar: 'bg-amber-500',
     barSoft: 'bg-amber-100',
     dot: '#D97706',
@@ -58,6 +63,7 @@ export const EPIC_COLOR_STYLES: Record<
     bg: 'bg-slate-100',
     text: 'text-slate-700',
     border: 'border-slate-300',
+    solid: 'bg-slate-600 text-white border-slate-600',
     bar: 'bg-slate-600',
     barSoft: 'bg-slate-200',
     dot: '#475569',
