@@ -1,17 +1,27 @@
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Flag, Plus, Trash2, X } from 'lucide-react';
 import {
   AVAILABLE_LABELS,
+  DEFAULT_EPICS,
+  DEFAULT_VERSIONS,
   FIBONACCI_ESTIMATES,
   KANBAN_COLUMNS,
 } from '../data/defaultProject';
 import {
   ColumnId,
   GherkinCriterion,
+  IssueType,
   ProjectState,
   StoryLabel,
+  StoryPriority,
   UserStory,
 } from '../types/agile';
+import {
+  ISSUE_TYPE_LABELS,
+  IssueTypeIcon,
+  PRIORITY_LABELS,
+  getIssueKey,
+} from './IssueMetaIcons';
 
 interface StoryDrawerProps {
   story: UserStory | null;
@@ -116,11 +126,12 @@ export const StoryDrawer: React.FC<StoryDrawerProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
           <div className="flex items-center gap-2">
+            <IssueTypeIcon type={draft.issueType} className="w-4 h-4" />
             <span className="font-mono text-sm font-semibold text-slate-500">
-              #{draft.number}
+              {getIssueKey(project.repoName, draft.number)}
             </span>
             <h2 className="text-base font-semibold text-slate-900">
-              User Story Details
+              Issue Details
             </h2>
           </div>
           <button
@@ -241,6 +252,162 @@ export const StoryDrawer: React.FC<StoryDrawerProps> = ({
                   @{project.githubUsername} ({project.displayName})
                 </option>
               </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Issue Type
+              </label>
+              <select
+                value={draft.issueType ?? 'story'}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    issueType: e.target.value as IssueType,
+                  })
+                }
+                className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              >
+                {(Object.keys(ISSUE_TYPE_LABELS) as IssueType[]).map((t) => (
+                  <option key={t} value={t}>
+                    {ISSUE_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Priority
+              </label>
+              <select
+                value={draft.priority ?? 'medium'}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    priority: e.target.value as StoryPriority,
+                  })
+                }
+                className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              >
+                {(Object.keys(PRIORITY_LABELS) as StoryPriority[]).map((p) => (
+                  <option key={p} value={p}>
+                    {PRIORITY_LABELS[p]}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Epic
+              </label>
+              <select
+                value={draft.epicId ?? ''}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    epicId: e.target.value || undefined,
+                  })
+                }
+                className="w-full px-3 py-2 text-sm text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              >
+                <option value="">No Epic</option>
+                {(project.epics ?? DEFAULT_EPICS).map((ep) => (
+                  <option key={ep.id} value={ep.id}>
+                    {ep.title} ({ep.key})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Version
+                </label>
+                <select
+                  value={draft.version ?? ''}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      version: e.target.value || undefined,
+                    })
+                  }
+                  className="w-full px-2.5 py-2 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                >
+                  <option value="">None</option>
+                  {(project.versions ?? DEFAULT_VERSIONS).map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                  Branches / PRs
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={25}
+                  value={draft.linkedBranches ?? 0}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      linkedBranches: Math.max(0, Number(e.target.value) || 0),
+                    })
+                  }
+                  className="w-full px-2.5 py-2 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                Subtasks
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={50}
+                value={draft.subtaskCount ?? 0}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    subtaskCount: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                className="w-full px-3 py-2 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+            </div>
+
+            <div className="flex items-end">
+              <label
+                className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-md border cursor-pointer transition-colors ${
+                  draft.flagged
+                    ? 'bg-amber-50 border-amber-300 text-amber-900'
+                    : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(draft.flagged)}
+                  onChange={(e) =>
+                    setDraft({ ...draft, flagged: e.target.checked })
+                  }
+                  className="accent-rose-600"
+                />
+                <Flag
+                  className={`w-3.5 h-3.5 shrink-0 ${
+                    draft.flagged
+                      ? 'text-rose-600 fill-rose-600'
+                      : 'text-slate-400'
+                  }`}
+                />
+                <span className="text-xs font-medium">Flagged / Blocked</span>
+              </label>
             </div>
           </div>
 

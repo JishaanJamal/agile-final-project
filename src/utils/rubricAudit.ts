@@ -1,5 +1,8 @@
 import { ProjectState, TaskAuditResult } from '../types/agile';
-import { KANBAN_COLUMNS } from '../data/defaultProject';
+import {
+  DEFAULT_HISTORICAL_SPRINTS,
+  KANBAN_COLUMNS,
+} from '../data/defaultProject';
 
 export interface TemplateValidation {
   hasValidGithubUrl: boolean;
@@ -57,13 +60,30 @@ export interface BurndownPoint {
   label: string;
   idealRemaining: number;
   actualRemaining: number | null;
+  targetTrajectory: number | null;
+  projectedRemaining: number | null;
   completedOnDay: number;
+}
+
+export interface SprintMilestone {
+  id: string;
+  day: number;
+  label: string;
+  shortLabel: string;
+  targetRemaining: number;
+  description: string;
+  status: 'reached' | 'current' | 'upcoming';
 }
 
 export function computeBurndownSeries(state: ProjectState): {
   totalPoints: number;
   completedPoints: number;
   remainingPoints: number;
+  avgDailyVelocity: number;
+  requiredDailyRate: number;
+  projectedEndRemaining: number;
+  projectedFinishDay: number | null;
+  milestones: SprintMilestone[];
   series: BurndownPoint[];
 } {
   const sprintStories = state.stories.filter(
@@ -87,6 +107,31 @@ export function computeBurndownSeries(state: ProjectState): {
 
   const duration = Math.max(2, state.sprint.durationDays);
   const currentDay = Math.min(duration, Math.max(1, state.sprint.currentDay));
+  const remainingDays = Math.max(0, duration - currentDay);
+
+  // Average burn per elapsed day (using currentDay so day 1 doesn't divide by 0)
+  const avgDailyVelocity = Number((completedPoints / currentDay).toFixed(1));
+  const requiredDailyRate =
+    remainingDays > 0
+      ? Number((remainingPoints / remainingDays).toFixed(1))
+      : remainingPoints;
+
+  const projectedEndRemaining = Number(
+    Math.max(0, remainingPoints - avgDailyVelocity * remainingDays).toFixed(1)
+  );
+
+  let projectedFinishDay: number | null = null;
+  if (remainingPoints === 0) {
+    projectedFinishDay = currentDay;
+  } else if (avgDailyVelocity > 0) {
+    projectedFinishDay = Math.ceil(currentDay + remainingPoints / avgDailyVelocity);
+  }
+
+  // Compute actual remaining at current day to anchor target & forecast trajectories
+  const doneUpToCurrent = doneStories
+    .filter((s) => (s.completedDay ?? currentDay) <= currentDay)
+    .reduce((sum, s) => sum + (s.estimate ?? 0), 0);
+  const currentActualRemaining = Math.max(0, totalPoints - doneUpToCurrent);
 
   const series: BurndownPoint[] = [];
   for (let day = 1; day <= duration; day++) {
@@ -94,12 +139,39 @@ export function computeBurndownSeries(state: ProjectState): {
       (totalPoints - ((day - 1) / (duration - 1)) * totalPoints).toFixed(1)
     );
 
+    // Target trajectory: linear path from current actual remaining to 0 on final day
+    let targetTrajectory: number | null = null;
+    if (day >= currentDay && remainingDays > 0) {
+      const daysAhead = day - currentDay;
+      targetTrajectory = Number(
+        Math.max(
+          0,
+          currentActualRemaining - (daysAhead / remainingDays) * currentActualRemaining
+        ).toFixed(1)
+      );
+    } else if (day === currentDay && remainingDays === 0) {
+      targetTrajectory = currentActualRemaining;
+    }
+
+    // Forecast trajectory: linear projection from current day at current average daily velocity
+    let projectedRemaining: number | null = null;
+    if (day >= currentDay && avgDailyVelocity > 0) {
+      const daysAhead = day - currentDay;
+      projectedRemaining = Number(
+        Math.max(0, currentActualRemaining - avgDailyVelocity * daysAhead).toFixed(1)
+      );
+    } else if (day === currentDay) {
+      projectedRemaining = currentActualRemaining;
+    }
+
     if (day > currentDay) {
       series.push({
         day,
         label: `Day ${day}`,
         idealRemaining,
         actualRemaining: null,
+        targetTrajectory,
+        projectedRemaining,
         completedOnDay: 0,
       });
       continue;
@@ -121,15 +193,215 @@ export function computeBurndownSeries(state: ProjectState): {
       label: `Day ${day}`,
       idealRemaining,
       actualRemaining: Math.max(0, totalPoints - doneUpToDay),
+      targetTrajectory,
+      projectedRemaining,
       completedOnDay,
     });
   }
+
+  // Dynamic sprint milestones anchored to sprint length & ideal remaining checkpoints
+  const midDay = Math.max(2, Math.min(duration - 2, Math.round((duration + 1) / 2)));
+  const freezeDay = Math.max(midDay + 1, duration - 1);
+
+  const idealAt = (d: number) =>
+    Number((totalPoints - ((d - 1) / (duration - 1)) * totalPoints).toFixed(1));
+
+  const statusFor = (d: number): SprintMilestone['status'] =>
+    d < currentDay ? 'reached' : d === currentDay ? 'current' : 'upcoming';
+
+  const milestones: SprintMilestone[] = [
+    {
+      id: 'kickoff',
+      day: 1,
+      label: 'Sprint Kickoff',
+      shortLabel: 'Kickoff',
+      targetRemaining: totalPoints,
+      description: 'Scope locked & baseline committed',
+      status: statusFor(1),
+    },
+    {
+      id: 'mid-sprint',
+      day: midDay,
+      label: 'Mid-Sprint Check',
+      shortLabel: 'Mid-Sprint',
+      targetRemaining: idealAt(midDay),
+      description: 'Target ~50% scope completed',
+      status: statusFor(midDay),
+    },
+    {
+      id: 'code-freeze',
+      day: freezeDay,
+      label: 'QA / Code Freeze',
+      shortLabel: 'QA Freeze',
+      targetRemaining: idealAt(freezeDay),
+      description: 'Ready for Review/QA acceptance',
+      status: statusFor(freezeDay),
+    },
+    {
+      id: 'sprint-end',
+      day: duration,
+      label: 'Sprint Goal',
+      shortLabel: 'Target 0',
+      targetRemaining: 0,
+      description: 'All committed stories in Done',
+      status: statusFor(duration),
+    },
+  ];
+
+  // Deduplicate in case of very short sprints (e.g., 2–3 days)
+  const uniqueMilestones = milestones.filter(
+    (m, idx, arr) => arr.findIndex((other) => other.day === m.day) === idx
+  );
 
   return {
     totalPoints,
     completedPoints,
     remainingPoints,
+    avgDailyVelocity,
+    requiredDailyRate,
+    projectedEndRemaining,
+    projectedFinishDay,
+    milestones: uniqueMilestones,
     series,
+  };
+}
+
+export interface VelocitySprintBar {
+  id: string;
+  label: string;
+  shortLabel: string;
+  committedPoints: number;
+  completedPoints: number;
+  projectedPoints: number | null;
+  durationDays: number;
+  dailyRate: number;
+  predictabilityPct: number;
+  isCurrent: boolean;
+}
+
+export interface TeamVelocitySummary {
+  historicalCount: number;
+  avgHistoricalVelocity: number;
+  avgDailyHistoricalRate: number;
+  currentDailyRate: number;
+  projectedCurrentSprintTotal: number;
+  avgPredictabilityPct: number;
+  velocityDeltaPts: number;
+  velocityDeltaPct: number;
+  bars: VelocitySprintBar[];
+}
+
+function getShortSprintLabel(title: string): string {
+  const colonIdx = title.indexOf(':');
+  const base = colonIdx > 0 ? title.slice(0, colonIdx).trim() : title.trim();
+  return base.length > 14 ? `${base.slice(0, 12)}…` : base;
+}
+
+export function computeTeamVelocity(
+  state: ProjectState,
+  currentCommitted: number,
+  currentCompleted: number,
+  currentElapsedDays: number
+): TeamVelocitySummary {
+  const pastSprints = state.historicalSprints ?? DEFAULT_HISTORICAL_SPRINTS;
+  const historicalCount = pastSprints.length;
+
+  const avgHistoricalVelocity =
+    historicalCount > 0
+      ? Number(
+          (
+            pastSprints.reduce((sum, s) => sum + Math.max(0, s.completedPoints), 0) /
+            historicalCount
+          ).toFixed(1)
+        )
+      : 0;
+
+  const avgDailyHistoricalRate =
+    historicalCount > 0
+      ? Number(
+          (
+            pastSprints.reduce(
+              (sum, s) =>
+                sum + Math.max(0, s.completedPoints) / Math.max(1, s.durationDays),
+              0
+            ) / historicalCount
+          ).toFixed(2)
+        )
+      : 0;
+
+  const predictabilityValues = pastSprints
+    .filter((s) => s.committedPoints > 0)
+    .map((s) => (Math.max(0, s.completedPoints) / s.committedPoints) * 100);
+
+  const avgPredictabilityPct =
+    predictabilityValues.length > 0
+      ? Math.round(
+          predictabilityValues.reduce((sum, v) => sum + v, 0) /
+            predictabilityValues.length
+        )
+      : 0;
+
+  const duration = Math.max(1, state.sprint.durationDays);
+  const elapsed = Math.min(duration, Math.max(1, currentElapsedDays));
+  const currentDailyRate = Number((Math.max(0, currentCompleted) / elapsed).toFixed(2));
+  const projectedCurrentSprintTotal = Math.round(currentDailyRate * duration);
+
+  const velocityDeltaPts = Number(
+    (projectedCurrentSprintTotal - avgHistoricalVelocity).toFixed(1)
+  );
+  const velocityDeltaPct =
+    avgHistoricalVelocity > 0
+      ? Math.round((velocityDeltaPts / avgHistoricalVelocity) * 100)
+      : 0;
+
+  const bars: VelocitySprintBar[] = [
+    ...pastSprints.map((s) => {
+      const safeDays = Math.max(1, s.durationDays);
+      const safeCompleted = Math.max(0, s.completedPoints);
+      const safeCommitted = Math.max(0, s.committedPoints);
+      return {
+        id: s.id,
+        label: s.title,
+        shortLabel: getShortSprintLabel(s.title),
+        committedPoints: safeCommitted,
+        completedPoints: safeCompleted,
+        projectedPoints: null,
+        durationDays: safeDays,
+        dailyRate: Number((safeCompleted / safeDays).toFixed(2)),
+        predictabilityPct:
+          safeCommitted > 0
+            ? Math.round((safeCompleted / safeCommitted) * 100)
+            : 0,
+        isCurrent: false,
+      };
+    }),
+    {
+      id: 'current-sprint',
+      label: state.sprint.title,
+      shortLabel: getShortSprintLabel(state.sprint.title),
+      committedPoints: Math.max(0, currentCommitted),
+      completedPoints: Math.max(0, currentCompleted),
+      projectedPoints: projectedCurrentSprintTotal,
+      durationDays: duration,
+      dailyRate: currentDailyRate,
+      predictabilityPct:
+        currentCommitted > 0
+          ? Math.round((Math.max(0, currentCompleted) / currentCommitted) * 100)
+          : 0,
+      isCurrent: true,
+    },
+  ];
+
+  return {
+    historicalCount,
+    avgHistoricalVelocity,
+    avgDailyHistoricalRate,
+    currentDailyRate,
+    projectedCurrentSprintTotal,
+    avgPredictabilityPct,
+    velocityDeltaPts,
+    velocityDeltaPct,
+    bars,
   };
 }
 

@@ -3,27 +3,42 @@ import {
   CheckCircle2,
   ClipboardCheck,
   FileCode2,
+  GanttChartSquare,
   Kanban,
+  Layers,
   Menu,
+  MessageSquareText,
   SlidersHorizontal,
   Tag,
   TrendingDown,
   X,
 } from 'lucide-react';
+import { BacklogView } from './components/BacklogView';
 import { BurndownView } from './components/BurndownView';
+import { CompleteSprintModal } from './components/CompleteSprintModal';
 import { KanbanBoard } from './components/KanbanBoard';
+import { RetrospectiveView } from './components/RetrospectiveView';
+import { RoadmapView } from './components/RoadmapView';
 import { StoryDrawer } from './components/StoryDrawer';
 import { SubmissionAuditView } from './components/SubmissionAuditView';
 import { TemplateStudio } from './components/TemplateStudio';
 import { WorkspaceSettingsModal } from './components/WorkspaceSettingsModal';
 import {
   AVATAR_ASSET_PATH,
+  DEFAULT_EPICS,
+  DEFAULT_HISTORICAL_SPRINTS,
+  DEFAULT_RETRO_ITEMS,
+  DEFAULT_VERSIONS,
   createDefaultProjectState,
 } from './data/defaultProject';
 import {
   ColumnId,
+  Epic,
   ExportFormat,
+  HistoricalSprint,
   ProjectState,
+  RetroCategory,
+  RetroItem,
   TaskLens,
   UserStory,
   WorkspaceView,
@@ -63,6 +78,18 @@ function loadInitialProject(): ProjectState {
         ? parsed.submittedRepoUrl.replace('/alex-rivera/', '/jamal-ahmed/')
         : parsed.submittedRepoUrl,
       stories: normalizedStories,
+      epics: Array.isArray(parsed.epics)
+        ? parsed.epics
+        : DEFAULT_EPICS.map((e) => ({ ...e })),
+      versions: Array.isArray(parsed.versions)
+        ? parsed.versions
+        : [...DEFAULT_VERSIONS],
+      historicalSprints: Array.isArray(parsed.historicalSprints)
+        ? parsed.historicalSprints
+        : DEFAULT_HISTORICAL_SPRINTS.map((s) => ({ ...s })),
+      retrospectiveItems: Array.isArray(parsed.retrospectiveItems)
+        ? parsed.retrospectiveItems
+        : DEFAULT_RETRO_ITEMS.map((item) => ({ ...item })),
       avatarUrl: parsed.avatarUrl || AVATAR_ASSET_PATH,
       exportedProofs: parsed.exportedProofs ?? {},
     };
@@ -77,6 +104,18 @@ const NAV_ITEMS: {
   subtitle: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
+  {
+    id: 'roadmap',
+    label: 'Roadmap',
+    subtitle: 'Epics & Timeline',
+    icon: GanttChartSquare,
+  },
+  {
+    id: 'backlog',
+    label: 'Backlog',
+    subtitle: 'Epics, Sprint & Filters',
+    icon: Layers,
+  },
   {
     id: 'board',
     label: 'Kanban Board',
@@ -96,6 +135,12 @@ const NAV_ITEMS: {
     icon: TrendingDown,
   },
   {
+    id: 'retrospective',
+    label: 'Sprint Retrospective',
+    subtitle: 'Start, Stop, Continue',
+    icon: MessageSquareText,
+  },
+  {
     id: 'audit',
     label: 'Submission Audit',
     subtitle: 'All 9 Tasks · 20 pts',
@@ -104,9 +149,12 @@ const NAV_ITEMS: {
 ];
 
 const VIEW_LABELS: Record<WorkspaceView, string> = {
+  roadmap: 'Roadmap',
+  backlog: 'Backlog',
   board: 'Kanban Board',
   template: 'Issue Template',
   burndown: 'Burndown Chart',
+  retrospective: 'Sprint Retrospective',
   audit: 'Submission Audit',
 };
 
@@ -116,6 +164,7 @@ export default function App() {
   const [activeLens, setActiveLens] = useState<TaskLens>('none');
   const [selectedStory, setSelectedStory] = useState<UserStory | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [completeSprintOpen, setCompleteSprintOpen] = useState(false);
   const [screenshotMode, setScreenshotMode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -218,6 +267,189 @@ export default function App() {
       })),
     }));
     showToast(`Linked all stories to "${project.sprint.title}"`);
+  };
+
+  const handleAddHistoricalSprint = () => {
+    const existing = project.historicalSprints ?? DEFAULT_HISTORICAL_SPRINTS;
+    const newSprint: HistoricalSprint = {
+      id: `hist-${Date.now()}`,
+      title: `Past Sprint ${existing.length + 1}`,
+      committedPoints: 34,
+      completedPoints: 30,
+      durationDays: project.sprint.durationDays,
+    };
+    setProject((prev) => ({
+      ...prev,
+      historicalSprints: [
+        ...(prev.historicalSprints ?? DEFAULT_HISTORICAL_SPRINTS),
+        newSprint,
+      ],
+    }));
+    showToast(`Logged "${newSprint.title}"`);
+  };
+
+  const handleUpdateHistoricalSprint = (
+    sprintId: string,
+    updates: Partial<Omit<HistoricalSprint, 'id'>>
+  ) => {
+    setProject((prev) => ({
+      ...prev,
+      historicalSprints: (
+        prev.historicalSprints ?? DEFAULT_HISTORICAL_SPRINTS
+      ).map((s) => (s.id === sprintId ? { ...s, ...updates } : s)),
+    }));
+  };
+
+  const handleDeleteHistoricalSprint = (sprintId: string) => {
+    setProject((prev) => ({
+      ...prev,
+      historicalSprints: (
+        prev.historicalSprints ?? DEFAULT_HISTORICAL_SPRINTS
+      ).filter((s) => s.id !== sprintId),
+    }));
+    showToast('Removed historical sprint');
+  };
+
+  const handleAddRetroItem = (
+    category: RetroCategory,
+    text: string,
+    actionOwner?: string
+  ) => {
+    const newItem: RetroItem = {
+      id: `retro-${Date.now()}`,
+      category,
+      text,
+      author: project.githubUsername,
+      actionOwner,
+      votes: 1,
+      createdAt: new Date().toISOString(),
+    };
+    setProject((prev) => ({
+      ...prev,
+      retrospectiveItems: [
+        ...(prev.retrospectiveItems ?? DEFAULT_RETRO_ITEMS),
+        newItem,
+      ],
+    }));
+    const label =
+      category === 'start' ? 'Start' : category === 'stop' ? 'Stop' : 'Continue';
+    showToast(`Added feedback note to ${label}`);
+  };
+
+  const handleUpdateRetroItem = (
+    itemId: string,
+    updates: Partial<Omit<RetroItem, 'id' | 'createdAt'>>
+  ) => {
+    setProject((prev) => ({
+      ...prev,
+      retrospectiveItems: (
+        prev.retrospectiveItems ?? DEFAULT_RETRO_ITEMS
+      ).map((item) => (item.id === itemId ? { ...item, ...updates } : item)),
+    }));
+  };
+
+  const handleDeleteRetroItem = (itemId: string) => {
+    setProject((prev) => ({
+      ...prev,
+      retrospectiveItems: (
+        prev.retrospectiveItems ?? DEFAULT_RETRO_ITEMS
+      ).filter((item) => item.id !== itemId),
+    }));
+    showToast('Removed retrospective note');
+  };
+
+  const handleVoteRetroItem = (itemId: string) => {
+    setProject((prev) => ({
+      ...prev,
+      retrospectiveItems: (
+        prev.retrospectiveItems ?? DEFAULT_RETRO_ITEMS
+      ).map((item) =>
+        item.id === itemId ? { ...item, votes: item.votes + 1 } : item
+      ),
+    }));
+  };
+
+  const handleMoveRetroItem = (itemId: string, category: RetroCategory) => {
+    setProject((prev) => ({
+      ...prev,
+      retrospectiveItems: (
+        prev.retrospectiveItems ?? DEFAULT_RETRO_ITEMS
+      ).map((item) => (item.id === itemId ? { ...item, category } : item)),
+    }));
+  };
+
+  const handleCreateEpic = (epic: Omit<Epic, 'id'>) => {
+    const newEpic: Epic = {
+      ...epic,
+      id: `epic-${Date.now()}`,
+    };
+    setProject((prev) => ({
+      ...prev,
+      epics: [...(prev.epics ?? DEFAULT_EPICS), newEpic],
+    }));
+    showToast(`Created epic "${newEpic.title}"`);
+  };
+
+  const handleDeleteEpic = (epicId: string) => {
+    setProject((prev) => ({
+      ...prev,
+      epics: (prev.epics ?? DEFAULT_EPICS).filter((e) => e.id !== epicId),
+      stories: prev.stories.map((s) =>
+        s.epicId === epicId ? { ...s, epicId: undefined } : s
+      ),
+    }));
+    showToast('Removed epic');
+  };
+
+  const handleConfirmCompleteSprint = (options: {
+    logToVelocity: boolean;
+    moveIncompleteToBacklog: boolean;
+    nextSprintTitle: string;
+  }) => {
+    setProject((prev) => {
+      const sprintStories = prev.stories.filter(
+        (s) => s.sprint === prev.sprint.title
+      );
+      const completedPts = sprintStories
+        .filter((s) => s.column === 'done')
+        .reduce((sum, s) => sum + (s.estimate ?? 0), 0);
+      const committedPts = sprintStories.reduce(
+        (sum, s) => sum + (s.estimate ?? 0),
+        0
+      );
+
+      const nextHistory = options.logToVelocity
+        ? [
+            ...(prev.historicalSprints ?? DEFAULT_HISTORICAL_SPRINTS),
+            {
+              id: `hist-${Date.now()}`,
+              title: prev.sprint.title,
+              committedPoints: committedPts,
+              completedPoints: completedPts,
+              durationDays: prev.sprint.durationDays,
+            },
+          ]
+        : prev.historicalSprints ?? DEFAULT_HISTORICAL_SPRINTS;
+
+      const nextStories = prev.stories.map((s) => {
+        if (s.sprint !== prev.sprint.title || s.column === 'done') return s;
+        return options.moveIncompleteToBacklog
+          ? { ...s, column: 'product-backlog' as ColumnId, sprint: null }
+          : { ...s, sprint: options.nextSprintTitle };
+      });
+
+      return {
+        ...prev,
+        historicalSprints: nextHistory,
+        sprint: {
+          ...prev.sprint,
+          title: options.nextSprintTitle,
+          currentDay: 1,
+        },
+        stories: nextStories,
+      };
+    });
+    showToast(`Completed sprint and started "${options.nextSprintTitle}"`);
   };
 
   const handleSaveSettings = (updates: {
@@ -577,6 +809,26 @@ export default function App() {
 
         {/* Active View Viewport */}
         <main className="flex-1 min-h-0 overflow-hidden">
+          {activeView === 'roadmap' && (
+            <RoadmapView
+              project={project}
+              onSelectStory={setSelectedStory}
+              onCreateEpic={handleCreateEpic}
+            />
+          )}
+
+          {activeView === 'backlog' && (
+            <BacklogView
+              project={project}
+              onSelectStory={setSelectedStory}
+              onCreateStory={handleCreateStory}
+              onCreateEpic={handleCreateEpic}
+              onDeleteEpic={handleDeleteEpic}
+              onOpenCompleteSprint={() => setCompleteSprintOpen(true)}
+              onOpenSettings={() => setSettingsOpen(true)}
+            />
+          )}
+
           {activeView === 'board' && (
             <KanbanBoard
               project={project}
@@ -590,6 +842,7 @@ export default function App() {
               onMoveStory={handleMoveStory}
               onExportScreenshot={handleExportTaskScreenshot}
               onOpenSettings={() => setSettingsOpen(true)}
+              onOpenCompleteSprint={() => setCompleteSprintOpen(true)}
               onAssignAllToUser={handleAssignAllToUser}
               onAssignAllToSprint={handleAssignAllToSprint}
               screenshotMode={screenshotMode}
@@ -629,6 +882,9 @@ export default function App() {
                   sprint: { ...prev.sprint, currentDay: day },
                 }))
               }
+              onAddHistoricalSprint={handleAddHistoricalSprint}
+              onUpdateHistoricalSprint={handleUpdateHistoricalSprint}
+              onDeleteHistoricalSprint={handleDeleteHistoricalSprint}
               onExportBurndown={(format) =>
                 handleExportTaskScreenshot(
                   9,
@@ -637,6 +893,20 @@ export default function App() {
                   format
                 )
               }
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
+            />
+          )}
+
+          {activeView === 'retrospective' && (
+            <RetrospectiveView
+              project={project}
+              onAddRetroItem={handleAddRetroItem}
+              onUpdateRetroItem={handleUpdateRetroItem}
+              onDeleteRetroItem={handleDeleteRetroItem}
+              onVoteRetroItem={handleVoteRetroItem}
+              onMoveRetroItem={handleMoveRetroItem}
+              onNotify={showToast}
               screenshotMode={screenshotMode}
               onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
             />
@@ -678,6 +948,14 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         onSave={handleSaveSettings}
         onResetDefault={handleResetDefault}
+      />
+
+      {/* Complete Sprint Modal */}
+      <CompleteSprintModal
+        open={completeSprintOpen}
+        project={project}
+        onClose={() => setCompleteSprintOpen(false)}
+        onConfirmComplete={handleConfirmCompleteSprint}
       />
 
       {/* Quiet Toast Feedback */}

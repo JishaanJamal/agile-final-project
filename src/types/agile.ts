@@ -18,6 +18,22 @@ export interface GherkinCriterion {
   then: string;
 }
 
+export type IssueType = 'story' | 'task' | 'bug' | 'spike';
+
+export type StoryPriority = 'highest' | 'high' | 'medium' | 'low';
+
+export type EpicColor = 'emerald' | 'blue' | 'violet' | 'amber' | 'slate';
+
+export interface Epic {
+  id: string;
+  key: string;
+  title: string;
+  description: string;
+  color: EpicColor;
+  startDate: string;
+  endDate: string;
+}
+
 export interface UserStory {
   id: string;
   number: number;
@@ -33,6 +49,13 @@ export interface UserStory {
   benefit: string;
   acceptanceCriteria: GherkinCriterion[];
   completedDay?: number;
+  epicId?: string;
+  issueType?: IssueType;
+  priority?: StoryPriority;
+  version?: string;
+  linkedBranches?: number;
+  flagged?: boolean;
+  subtaskCount?: number;
 }
 
 export interface SprintConfig {
@@ -41,6 +64,14 @@ export interface SprintConfig {
   endDate: string;
   durationDays: number;
   currentDay: number;
+}
+
+export interface HistoricalSprint {
+  id: string;
+  title: string;
+  committedPoints: number;
+  completedPoints: number;
+  durationDays: number;
 }
 
 export type ExportFormat = 'png' | 'jpeg';
@@ -55,7 +86,27 @@ export type TaskLens =
   | 'task-7'
   | 'task-8';
 
-export type WorkspaceView = 'board' | 'template' | 'burndown' | 'audit';
+export type RetroCategory = 'start' | 'stop' | 'continue';
+
+export interface RetroItem {
+  id: string;
+  category: RetroCategory;
+  text: string;
+  author: string;
+  votes: number;
+  createdAt: string;
+  actionOwner?: string;
+  resolved?: boolean;
+}
+
+export type WorkspaceView =
+  | 'roadmap'
+  | 'backlog'
+  | 'board'
+  | 'template'
+  | 'burndown'
+  | 'retrospective'
+  | 'audit';
 
 export interface ExportedProof {
   filename: string;
@@ -69,6 +120,10 @@ export interface ProjectState {
   displayName: string;
   avatarUrl: string;
   sprint: SprintConfig;
+  epics?: Epic[];
+  versions?: string[];
+  historicalSprints?: HistoricalSprint[];
+  retrospectiveItems?: RetroItem[];
   stories: UserStory[];
   userStoryTemplate: string;
   submittedRepoUrl: string;

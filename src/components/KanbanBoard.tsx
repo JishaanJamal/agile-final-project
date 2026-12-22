@@ -1,29 +1,49 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
   Calendar,
   Camera,
+  Check,
   CheckCircle2,
   Download,
   Filter,
+  Flag,
+  GitBranch,
+  ListTree,
   Maximize2,
   Minimize2,
   Plus,
   Search,
+  SlidersHorizontal,
+  Star,
   UserCheck,
   X,
 } from 'lucide-react';
 import {
   AVAILABLE_LABELS,
+  DEFAULT_EPICS,
+  DEFAULT_VERSIONS,
   KANBAN_COLUMNS,
 } from '../data/defaultProject';
 import {
   ColumnId,
   ExportFormat,
+  IssueType,
   ProjectState,
   StoryLabel,
+  StoryPriority,
   TaskLens,
   UserStory,
 } from '../types/agile';
+import { BoardInsightsDrawer } from './BoardInsightsDrawer';
+import {
+  EPIC_COLOR_STYLES,
+  ISSUE_TYPE_LABELS,
+  IssueTypeIcon,
+  PRIORITY_LABELS,
+  PriorityIcon,
+  getIssueKey,
+} from './IssueMetaIcons';
 
 interface KanbanBoardProps {
   project: ProjectState;
@@ -39,6 +59,7 @@ interface KanbanBoardProps {
     format: ExportFormat
   ) => void;
   onOpenSettings: () => void;
+  onOpenCompleteSprint: () => void;
   onAssignAllToUser: () => void;
   onAssignAllToSprint: () => void;
   screenshotMode: boolean;
@@ -112,6 +133,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   onMoveStory,
   onExportScreenshot,
   onOpenSettings,
+  onOpenCompleteSprint,
   onAssignAllToUser,
   onAssignAllToSprint,
   screenshotMode,
@@ -124,10 +146,64 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     project.githubUsername
   );
   const [labelFilter, setLabelFilter] = useState<StoryLabel | 'all'>('all');
+  const [epicFilter, setEpicFilter] = useState<string>('all');
+  const [typeFilter, setTypeFilter] = useState<IssueType | 'all'>('all');
+  const [versionFilter, setVersionFilter] = useState<string>('all');
+  const [groupBy, setGroupBy] = useState<
+    'none' | 'epic' | 'priority' | 'type' | 'assignee'
+  >('none');
+  const [insightsOpen, setInsightsOpen] = useState(false);
+  const [viewSettingsOpen, setViewSettingsOpen] = useState(false);
+  const [boardStarred, setBoardStarred] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('kanban-board-starred-v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [boardDarkMode, setBoardDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('kanban-board-dark-v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [showEpicTags, setShowEpicTags] = useState(true);
+  const [showSprintRow, setShowSprintRow] = useState(true);
+  const [showSubtasksBranches, setShowSubtasksBranches] = useState(true);
+  const [showPriorityIcons, setShowPriorityIcons] = useState(true);
+
   const [draggedStoryId, setDraggedStoryId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<ColumnId | null>(null);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
   const [avatarError, setAvatarError] = useState(false);
+
+  const epics = project.epics ?? DEFAULT_EPICS;
+  const versions = project.versions ?? DEFAULT_VERSIONS;
+
+  const toggleBoardStar = () => {
+    setBoardStarred((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('kanban-board-starred-v1', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
+
+  const toggleBoardDarkMode = () => {
+    setBoardDarkMode((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('kanban-board-dark-v1', String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  };
 
   // Keep username filter synced when GitHub username changes or when Task 7 lens is selected
   useEffect(() => {
@@ -155,6 +231,16 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
       if (labelFilter !== 'all' && !story.labels.includes(labelFilter)) {
         return false;
       }
+      if (epicFilter !== 'all') {
+        if (epicFilter === 'none' && story.epicId) return false;
+        if (epicFilter !== 'none' && story.epicId !== epicFilter) return false;
+      }
+      if (typeFilter !== 'all' && (story.issueType ?? 'story') !== typeFilter) {
+        return false;
+      }
+      if (versionFilter !== 'all' && (story.version ?? '') !== versionFilter) {
+        return false;
+      }
       if (
         assigneeFilter !== 'all' &&
         (story.assignee ?? '').toLowerCase() !== assigneeFilter.toLowerCase()
@@ -169,15 +255,107 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
           return (story.assignee ?? '').toLowerCase().includes(target);
         }
         const cleaned = token.replace(/^@/, '');
+        const key = getIssueKey(project.repoName, story.number).toLowerCase();
         return (
           story.title.toLowerCase().includes(cleaned) ||
           `#${story.number}`.includes(token) ||
+          key.includes(cleaned) ||
           story.labels.some((l) => l.toLowerCase().includes(cleaned)) ||
           (story.assignee ?? '').toLowerCase().includes(cleaned)
         );
       });
     });
-  }, [project.stories, searchQuery, labelFilter, assigneeFilter]);
+  }, [
+    project.stories,
+    project.repoName,
+    searchQuery,
+    labelFilter,
+    epicFilter,
+    typeFilter,
+    versionFilter,
+    assigneeFilter,
+  ]);
+
+  const swimlaneGroups = useMemo(() => {
+    if (groupBy === 'none') {
+      return [{ id: 'all', title: '', stories: filteredStories }];
+    }
+    if (groupBy === 'epic') {
+      const grouped = epics.map((ep) => ({
+        id: ep.id,
+        title: `${ep.title} (${ep.key})`,
+        stories: filteredStories.filter((s) => s.epicId === ep.id),
+      }));
+      const noEpic = filteredStories.filter((s) => !s.epicId);
+      if (noEpic.length > 0) {
+        grouped.push({ id: 'no-epic', title: 'No Epic', stories: noEpic });
+      }
+      return grouped.filter((g) => g.stories.length > 0);
+    }
+    if (groupBy === 'priority') {
+      const order: StoryPriority[] = ['highest', 'high', 'medium', 'low'];
+      return order
+        .map((p) => ({
+          id: p,
+          title: `Priority: ${PRIORITY_LABELS[p]}`,
+          stories: filteredStories.filter((s) => (s.priority ?? 'medium') === p),
+        }))
+        .filter((g) => g.stories.length > 0);
+    }
+    if (groupBy === 'type') {
+      const order: IssueType[] = ['story', 'task', 'bug', 'spike'];
+      return order
+        .map((t) => ({
+          id: t,
+          title: `Type: ${ISSUE_TYPE_LABELS[t]}`,
+          stories: filteredStories.filter((s) => (s.issueType ?? 'story') === t),
+        }))
+        .filter((g) => g.stories.length > 0);
+    }
+    // Group by assignee
+    const assignees = Array.from(
+      new Set(filteredStories.map((s) => s.assignee || 'Unassigned'))
+    );
+    return assignees.map((a) => ({
+      id: a,
+      title: a === 'Unassigned' ? 'Unassigned' : `@${a}`,
+      stories: filteredStories.filter((s) => (s.assignee || 'Unassigned') === a),
+    }));
+  }, [groupBy, filteredStories, epics]);
+
+  const storyPointSummary = useMemo(() => {
+    const sprintStories = project.stories.filter(
+      (s) => s.sprint === project.sprint.title
+    );
+    const scopeStories =
+      sprintStories.length > 0 ? sprintStories : project.stories;
+    const committedPoints = scopeStories.reduce(
+      (acc, s) => acc + (s.estimate ?? 0),
+      0
+    );
+    const doneStories = scopeStories.filter((s) => s.column === 'done');
+    const completedPoints = doneStories.reduce(
+      (acc, s) => acc + (s.estimate ?? 0),
+      0
+    );
+    const remainingPoints = Math.max(0, committedPoints - completedPoints);
+    const remainingStories = scopeStories.length - doneStories.length;
+    const completionPct =
+      committedPoints > 0
+        ? Math.round((completedPoints / committedPoints) * 100)
+        : 0;
+
+    return {
+      totalStories: scopeStories.length,
+      doneCount: doneStories.length,
+      remainingStories,
+      committedPoints,
+      completedPoints,
+      remainingPoints,
+      completionPct,
+      isSprintScoped: sprintStories.length > 0,
+    };
+  }, [project.stories, project.sprint.title]);
 
   const totalBoardPoints = useMemo(
     () => project.stories.reduce((acc, s) => acc + (s.estimate ?? 0), 0),
@@ -362,10 +540,32 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             <>
               <button
                 type="button"
+                onClick={toggleBoardStar}
+                aria-label={boardStarred ? 'Unstar board' : 'Star board'}
+                title={boardStarred ? 'Remove from starred' : 'Star this board'}
+                className={`p-1.5 rounded-md border transition-colors ${
+                  boardStarred
+                    ? 'text-amber-500 border-amber-200 bg-amber-50'
+                    : 'text-slate-400 border-slate-200 bg-white hover:text-slate-700 hover:bg-slate-50'
+                }`}
+              >
+                <Star
+                  className={`w-3.5 h-3.5 ${boardStarred ? 'fill-amber-400' : ''}`}
+                />
+              </button>
+              <button
+                type="button"
                 onClick={onOpenSettings}
                 className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
               >
                 Edit Sprint
+              </button>
+              <button
+                type="button"
+                onClick={onOpenCompleteSprint}
+                className="px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-slate-100 border border-slate-300 rounded-md hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0"
+              >
+                Complete sprint
               </button>
               <button
                 type="button"
@@ -400,6 +600,77 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             )}
           </button>
         </div>
+      </div>
+
+      {/* Dedicated Story Points Summary Card (Committed · Completed · Remaining) */}
+      <div className="px-4 xl:px-5 pt-3 pb-2 bg-slate-50/70">
+        <section
+          aria-label="Story points summary"
+          className="bg-white border border-slate-200 rounded-lg overflow-hidden"
+        >
+          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+            <div className="px-4 py-3 flex items-baseline justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-medium text-slate-500">
+                  Total Story Points Committed
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
+                  {storyPointSummary.totalStories} stories{' '}
+                  {storyPointSummary.isSprintScoped ? 'in sprint' : 'on board'}
+                </p>
+              </div>
+              <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums shrink-0">
+                {storyPointSummary.committedPoints}{' '}
+                <span className="text-xs font-normal text-slate-500">pts</span>
+              </p>
+            </div>
+
+            <div className="px-4 py-3 flex items-baseline justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-medium text-slate-500">
+                  Completed (Done)
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
+                  {storyPointSummary.doneCount} stories ·{' '}
+                  {storyPointSummary.completionPct}% complete
+                </p>
+              </div>
+              <p className="font-mono text-2xl font-semibold text-emerald-700 tabular-nums shrink-0">
+                {storyPointSummary.completedPoints}{' '}
+                <span className="text-xs font-normal text-slate-500">pts</span>
+              </p>
+            </div>
+
+            <div className="px-4 py-3 flex items-baseline justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-medium text-slate-500">
+                  Remaining
+                </p>
+                <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
+                  {storyPointSummary.remainingStories} stories left to close
+                </p>
+              </div>
+              <p className="font-mono text-2xl font-semibold text-blue-700 tabular-nums shrink-0">
+                {storyPointSummary.remainingPoints}{' '}
+                <span className="text-xs font-normal text-slate-500">pts</span>
+              </p>
+            </div>
+          </div>
+
+          <div
+            className="h-1 w-full bg-slate-100"
+            role="progressbar"
+            aria-valuenow={storyPointSummary.completionPct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label="Sprint story points completion"
+          >
+            <div
+              className="h-full bg-emerald-600 transition-all duration-200"
+              style={{ width: `${storyPointSummary.completionPct}%` }}
+            />
+          </div>
+        </section>
       </div>
 
       {/* Compact Single-Row Interactive Toolbar (Hidden in Clean Screenshot Mode) */}
@@ -478,6 +749,170 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                   </option>
                 ))}
               </select>
+
+              <select
+                value={epicFilter}
+                onChange={(e) => setEpicFilter(e.target.value)}
+                aria-label="Filter by epic"
+                className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              >
+                <option value="all">All Epics</option>
+                {epics.map((ep) => (
+                  <option key={ep.id} value={ep.id}>
+                    {ep.title}
+                  </option>
+                ))}
+                <option value="none">No Epic</option>
+              </select>
+
+              <select
+                value={typeFilter}
+                onChange={(e) =>
+                  setTypeFilter(e.target.value as IssueType | 'all')
+                }
+                aria-label="Filter by type"
+                className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              >
+                <option value="all">All Types</option>
+                {(Object.keys(ISSUE_TYPE_LABELS) as IssueType[]).map((t) => (
+                  <option key={t} value={t}>
+                    {ISSUE_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={versionFilter}
+                onChange={(e) => setVersionFilter(e.target.value)}
+                aria-label="Filter by version"
+                className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              >
+                <option value="all">All Versions</option>
+                {versions.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+
+              <div className="inline-flex items-center gap-1.5 pl-1">
+                <span className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-500">
+                  Group by
+                </span>
+                <select
+                  value={groupBy}
+                  onChange={(e) =>
+                    setGroupBy(
+                      e.target.value as
+                        | 'none'
+                        | 'epic'
+                        | 'priority'
+                        | 'type'
+                        | 'assignee'
+                    )
+                  }
+                  aria-label="Group board by"
+                  className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+                >
+                  <option value="none">None</option>
+                  <option value="epic">Epic</option>
+                  <option value="priority">Priority</option>
+                  <option value="type">Type</option>
+                  <option value="assignee">Assignee</option>
+                </select>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setInsightsOpen((v) => !v)}
+                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                  insightsOpen
+                    ? 'bg-blue-50 text-blue-800 border-blue-300'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                Insights
+              </button>
+
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setViewSettingsOpen((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                    viewSettingsOpen
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <SlidersHorizontal className="w-3.5 h-3.5" />
+                  View settings
+                </button>
+                {viewSettingsOpen && (
+                  <div className="absolute right-0 lg:left-0 lg:right-auto mt-1.5 w-60 z-40 bg-white border border-slate-200 rounded-lg shadow-lg p-3 space-y-2.5 text-xs text-slate-700">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                      <span className="font-semibold text-slate-900">
+                        Board display
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setViewSettingsOpen(false)}
+                        aria-label="Close view settings"
+                        className="text-slate-400 hover:text-slate-700"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    <label className="flex items-center justify-between cursor-pointer">
+                      <span>Dark board surface</span>
+                      <input
+                        type="checkbox"
+                        checked={boardDarkMode}
+                        onChange={toggleBoardDarkMode}
+                        className="accent-blue-700"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between cursor-pointer">
+                      <span>Epic badges</span>
+                      <input
+                        type="checkbox"
+                        checked={showEpicTags}
+                        onChange={(e) => setShowEpicTags(e.target.checked)}
+                        className="accent-blue-700"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between cursor-pointer">
+                      <span>Sprint &amp; version row</span>
+                      <input
+                        type="checkbox"
+                        checked={showSprintRow}
+                        onChange={(e) => setShowSprintRow(e.target.checked)}
+                        className="accent-blue-700"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between cursor-pointer">
+                      <span>Subtasks &amp; branches</span>
+                      <input
+                        type="checkbox"
+                        checked={showSubtasksBranches}
+                        onChange={(e) =>
+                          setShowSubtasksBranches(e.target.checked)
+                        }
+                        className="accent-blue-700"
+                      />
+                    </label>
+                    <label className="flex items-center justify-between cursor-pointer">
+                      <span>Priority icons</span>
+                      <input
+                        type="checkbox"
+                        checked={showPriorityIcons}
+                        onChange={(e) => setShowPriorityIcons(e.target.checked)}
+                        className="accent-blue-700"
+                      />
+                    </label>
+                  </div>
+                )}
+              </div>
 
               {unassignedCount > 0 && (
                 <button
@@ -641,258 +1076,469 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         </div>
       )}
 
-      {/* 5-Column Full-Fit Kanban Viewport — ALL 5 columns visible side-by-side with zero horizontal or vertical clipping */}
-      <div className="flex-1 overflow-y-auto overflow-x-auto p-3 xl:p-4 kanban-scroll bg-slate-50/70">
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-2.5 xl:gap-3 w-full items-start">
-          {KANBAN_COLUMNS.map((col) => {
-            const colStories = filteredStories.filter(
-              (s) => s.column === col.id
-            );
-            const colLabeledCount = colStories.filter(
-              (s) => s.labels.length > 0
-            ).length;
-            const colPoints = colStories.reduce(
-              (sum, s) => sum + (s.estimate ?? 0),
-              0
-            );
-            const isDropTarget = dragOverColumn === col.id;
-            const highlightColumnForTask6Or8 =
-              activeLens === 'task-2' ||
-              ((activeLens === 'task-6' || activeLens === 'task-8') &&
-                (col.id === 'in-progress' || col.id === 'done'));
-
-            return (
-              <section
-                key={col.id}
-                onDragOver={(e) => handleDragOver(e, col.id)}
-                onDragLeave={() => setDragOverColumn(null)}
-                onDrop={(e) => handleDrop(e, col.id)}
-                aria-label={col.title}
-                className={`flex flex-col rounded-lg border transition-colors min-w-0 ${
-                  isDropTarget
-                    ? 'bg-blue-50/60 border-blue-400'
-                    : highlightColumnForTask6Or8
-                      ? 'bg-slate-100/95 border-blue-600 ring-1 ring-blue-600/30'
-                      : 'bg-slate-100/80 border-slate-200'
-                }`}
-              >
-                {/* Compact Column Header */}
-                <div className="flex items-center justify-between gap-1.5 px-2.5 py-2 border-b border-slate-200 bg-slate-100/90 rounded-t-lg">
-                  <div className="min-w-0">
-                    <h2 className="text-xs xl:text-[13px] font-semibold text-slate-900 truncate">
-                      {col.title}
-                    </h2>
-                    <div className="flex items-center gap-1 text-[11px] text-slate-600 tabular-nums">
-                      {activeLens === 'task-2' ? (
-                        <span className="font-mono font-semibold text-emerald-700">
-                          {colLabeledCount}/{colStories.length} labeled
-                        </span>
-                      ) : (
-                        <span>{colStories.length} stories</span>
-                      )}
-                      <span aria-hidden="true">·</span>
-                      <span className="font-mono font-medium">{colPoints} pts</span>
-                    </div>
+      {/* 5-Column Full-Fit Kanban Viewport + Optional Insights Side Drawer */}
+      <div className="flex-1 min-h-0 flex overflow-hidden">
+        <div
+          className={`flex-1 overflow-y-auto overflow-x-auto p-3 xl:p-4 kanban-scroll transition-colors ${
+            boardDarkMode ? 'bg-[#1D2125]' : 'bg-slate-50/70'
+          }`}
+        >
+          <div className="space-y-4 w-full">
+            {swimlaneGroups.map((lane) => (
+              <div key={lane.id} className="space-y-2">
+                {groupBy !== 'none' && (
+                  <div
+                    className={`px-3 py-1.5 rounded-md border flex items-center justify-between text-xs font-semibold ${
+                      boardDarkMode
+                        ? 'bg-[#22272B] border-slate-700 text-slate-200'
+                        : 'bg-white border-slate-200 text-slate-800'
+                    }`}
+                  >
+                    <span>{lane.title}</span>
+                    <span className="font-mono text-[11px] opacity-70 tabular-nums">
+                      {lane.stories.length}{' '}
+                      {lane.stories.length === 1 ? 'issue' : 'issues'}
+                    </span>
                   </div>
-                  {!screenshotMode && (
-                    <button
-                      type="button"
-                      onClick={() => onCreateStory(col.id)}
-                      aria-label={`Add story to ${col.title}`}
-                      className="p-1 text-slate-500 hover:text-slate-900 hover:bg-slate-200/70 rounded transition-colors shrink-0"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </div>
+                )}
 
-                {/* Compact High-Legibility Story Cards — every label, estimate, sprint, and assignee clearly readable */}
-                <div className="p-2 space-y-2">
-                  {colStories.length === 0 ? (
-                    <div className="py-8 px-2 text-center border border-dashed border-slate-300 rounded-md">
-                      <p className="text-xs text-slate-500">
-                        No stories in {col.title}
-                      </p>
-                      {!screenshotMode && (
-                        <button
-                          type="button"
-                          onClick={() => onCreateStory(col.id)}
-                          className="mt-1.5 text-xs font-medium text-blue-700 hover:underline"
-                        >
-                          Add story
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    colStories.map((story) => {
-                      const isReq9Or10 =
-                        story.requirementNum === 9 ||
-                        story.requirementNum === 10 ||
-                        story.number === 9 ||
-                        story.number === 10;
-                      const highlightCard =
-                        (activeLens === 'task-4' && isReq9Or10) ||
-                        (activeLens === 'task-6' &&
-                          (col.id === 'in-progress' || col.id === 'done')) ||
-                        (activeLens === 'task-8' &&
-                          (col.id === 'in-progress' || col.id === 'done'));
+                <div className="grid grid-cols-1 md:grid-cols-5 gap-2.5 xl:gap-3 w-full items-start">
+                  {KANBAN_COLUMNS.map((col) => {
+                    const colStories = lane.stories.filter(
+                      (s) => s.column === col.id
+                    );
+                    const colLabeledCount = colStories.filter(
+                      (s) => s.labels.length > 0
+                    ).length;
+                    const colPoints = colStories.reduce(
+                      (sum, s) => sum + (s.estimate ?? 0),
+                      0
+                    );
+                    const isDropTarget = dragOverColumn === col.id;
+                    const highlightColumnForTask6Or8 =
+                      activeLens === 'task-2' ||
+                      ((activeLens === 'task-6' || activeLens === 'task-8') &&
+                        (col.id === 'in-progress' || col.id === 'done'));
 
-                      const isMissingLabel = story.labels.length === 0;
-                      const isMissingEstimate =
-                        (col.id === 'in-progress' || col.id === 'done') &&
-                        (story.estimate === null || story.estimate <= 0);
-                      const isUnassigned =
-                        !story.assignee ||
-                        story.assignee !== project.githubUsername;
-                      const isMissingSprint =
-                        !story.sprint || story.sprint !== project.sprint.title;
-
-                      return (
-                        <article
-                          key={story.id}
-                          draggable
-                          onDragStart={(e) => handleDragStart(e, story.id)}
-                          onClick={() => onSelectStory(story)}
-                          className={`group bg-white rounded-md border p-2.5 transition-all cursor-pointer select-none ${
-                            draggedStoryId === story.id ? 'opacity-50' : ''
-                          } ${
-                            highlightCard
-                              ? 'border-blue-600 ring-1 ring-blue-600/30'
-                              : 'border-slate-200 hover:border-slate-300'
+                    return (
+                      <section
+                        key={col.id}
+                        onDragOver={(e) => handleDragOver(e, col.id)}
+                        onDragLeave={() => setDragOverColumn(null)}
+                        onDrop={(e) => handleDrop(e, col.id)}
+                        aria-label={col.title}
+                        className={`flex flex-col rounded-lg border transition-colors min-w-0 ${
+                          isDropTarget
+                            ? boardDarkMode
+                              ? 'bg-blue-950/40 border-blue-500'
+                              : 'bg-blue-50/60 border-blue-400'
+                            : highlightColumnForTask6Or8
+                              ? boardDarkMode
+                                ? 'bg-[#161A1D] border-blue-500 ring-1 ring-blue-500/40'
+                                : 'bg-slate-100/95 border-blue-600 ring-1 ring-blue-600/30'
+                              : boardDarkMode
+                                ? 'bg-[#161A1D] border-slate-800'
+                                : 'bg-slate-100/80 border-slate-200'
+                        }`}
+                      >
+                        {/* Compact Column Header */}
+                        <div
+                          className={`flex items-center justify-between gap-1.5 px-2.5 py-2 border-b rounded-t-lg ${
+                            boardDarkMode
+                              ? 'border-slate-800 bg-[#161A1D]'
+                              : 'border-slate-200 bg-slate-100/90'
                           }`}
                         >
-                          {/* Row 1: Primary Title + Issue # */}
-                          <div className="flex items-start justify-between gap-1.5">
-                            <h3 className="text-xs font-semibold leading-snug text-slate-900 group-hover:text-blue-700 transition-colors">
-                              {story.title}
-                            </h3>
-                            <span className="font-mono text-[11px] font-medium text-slate-500 tabular-nums shrink-0">
-                              #{story.number}
-                            </span>
-                          </div>
-
-                          {/* Row 2: High-Contrast Auditable Labels */}
-                          <div
-                            className={`mt-1.5 flex flex-wrap items-center gap-1.5 ${
-                              activeLens === 'task-2' ||
-                              (activeLens === 'task-4' && isReq9Or10)
-                                ? 'p-1 -mx-1 rounded bg-blue-50 ring-1 ring-blue-500/50'
-                                : ''
-                            }`}
-                          >
-                            {isMissingLabel ? (
-                              <span className="text-[11px] font-semibold text-red-700">
-                                Missing label
-                              </span>
-                            ) : (
-                              story.labels.map((labelId) => {
-                                const def = AVAILABLE_LABELS.find(
-                                  (l) => l.id === labelId
-                                );
-                                return (
-                                  <span
-                                    key={labelId}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-semibold rounded-[3px] border leading-none"
-                                    style={{
-                                      color: def?.text ?? '#334155',
-                                      backgroundColor: def?.bg ?? '#F8FAFC',
-                                      borderColor: def?.border ?? '#CBD5E1',
-                                    }}
-                                  >
-                                    <span
-                                      className="w-1.5 h-1.5 rounded-[1px] shrink-0"
-                                      style={{
-                                        backgroundColor:
-                                          def?.swatch ?? '#64748B',
-                                      }}
-                                    />
-                                    {labelId}
-                                  </span>
-                                );
-                              })
-                            )}
-                          </div>
-
-                          {/* Row 3: Explicit Sprint Assignment (Always fully readable) */}
-                          <div
-                            className={`mt-1.5 text-[10.5px] leading-tight ${
-                              activeLens === 'task-8' || activeLens === 'task-5'
-                                ? 'px-1.5 py-0.5 -mx-1 rounded bg-blue-50 text-blue-900 font-semibold ring-1 ring-blue-500/50'
-                                : isMissingSprint
-                                  ? 'text-red-700 font-semibold'
-                                  : 'text-slate-600 font-medium'
-                            }`}
-                          >
-                            {story.sprint ? story.sprint : 'No sprint assigned'}
-                          </div>
-
-                          {/* Row 4: Hairline Footer — Explicit Estimate & Assignee */}
-                          <div className="mt-2 pt-1.5 border-t border-slate-100 flex flex-wrap items-center justify-between gap-1">
-                            {/* Story Point Estimate */}
-                            <div
-                              className={`font-mono text-[11px] tabular-nums ${
-                                activeLens === 'task-6' &&
-                                (col.id === 'in-progress' || col.id === 'done')
-                                  ? 'px-1.5 py-0.5 -ml-1 rounded bg-blue-50 text-blue-900 font-bold ring-1 ring-blue-500/50'
-                                  : isMissingEstimate
-                                    ? 'text-red-700 font-semibold'
-                                    : 'text-slate-900 font-semibold'
+                          <div className="min-w-0">
+                            <h2
+                              className={`text-xs xl:text-[13px] font-semibold truncate flex items-center gap-1 ${
+                                boardDarkMode
+                                  ? 'text-slate-100'
+                                  : 'text-slate-900'
                               }`}
                             >
-                              {story.estimate !== null
-                                ? `Est: ${story.estimate} pts`
-                                : 'No est.'}
-                            </div>
-
-                            {/* Assignee */}
+                              <span>{col.title}</span>
+                              {col.id === 'done' && (
+                                <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[2.5] shrink-0" />
+                              )}
+                            </h2>
                             <div
-                              className={`flex items-center gap-1 min-w-0 ${
-                                activeLens === 'task-7'
-                                  ? 'px-1.5 py-0.5 -mr-1 rounded bg-blue-50 text-blue-900 ring-1 ring-blue-500/50'
-                                  : ''
+                              className={`flex items-center gap-1 text-[11px] tabular-nums ${
+                                boardDarkMode
+                                  ? 'text-slate-400'
+                                  : 'text-slate-600'
                               }`}
                             >
-                              {story.assignee ? (
-                                <>
-                                  {!avatarError && project.avatarUrl ? (
-                                    <img
-                                      src={project.avatarUrl}
-                                      alt={project.displayName}
-                                      referrerPolicy="no-referrer"
-                                      onError={() => setAvatarError(true)}
-                                      className="w-4 h-4 rounded-full object-cover border border-slate-200 shrink-0"
-                                    />
-                                  ) : (
-                                    <span className="w-4 h-4 rounded-full bg-slate-800 text-white text-[9px] font-semibold inline-flex items-center justify-center shrink-0">
-                                      {getInitials(project.displayName)}
-                                    </span>
-                                  )}
-                                  <span
-                                    className={`font-mono text-[10.5px] truncate ${
-                                      isUnassigned
-                                        ? 'text-amber-700 font-semibold'
-                                        : 'text-slate-700 font-medium'
-                                    }`}
-                                  >
-                                    @{story.assignee}
-                                  </span>
-                                </>
-                              ) : (
-                                <span className="text-[10.5px] font-semibold text-red-700">
-                                  Unassigned
+                              {activeLens === 'task-2' ? (
+                                <span className="font-mono font-semibold text-emerald-500">
+                                  {colLabeledCount}/{colStories.length} labeled
                                 </span>
+                              ) : (
+                                <span>{colStories.length} stories</span>
+                              )}
+                              <span aria-hidden="true">·</span>
+                              <span className="font-mono font-medium">
+                                {colPoints} pts
+                              </span>
+                            </div>
+                          </div>
+                          {!screenshotMode && (
+                            <button
+                              type="button"
+                              onClick={() => onCreateStory(col.id)}
+                              aria-label={`Add story to ${col.title}`}
+                              className={`p-1 rounded transition-colors shrink-0 ${
+                                boardDarkMode
+                                  ? 'text-slate-400 hover:text-white hover:bg-slate-800'
+                                  : 'text-slate-500 hover:text-slate-900 hover:bg-slate-200/70'
+                              }`}
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        {/* Story Cards */}
+                        <div className="p-2 space-y-2">
+                          {colStories.length === 0 ? (
+                            <div
+                              className={`py-7 px-2 text-center border border-dashed rounded-md ${
+                                boardDarkMode
+                                  ? 'border-slate-700 text-slate-500'
+                                  : 'border-slate-300 text-slate-500'
+                              }`}
+                            >
+                              <p className="text-xs">No stories</p>
+                              {!screenshotMode && (
+                                <button
+                                  type="button"
+                                  onClick={() => onCreateStory(col.id)}
+                                  className="mt-1.5 text-xs font-medium text-blue-500 hover:underline"
+                                >
+                                  Add story
+                                </button>
                               )}
                             </div>
-                          </div>
-                        </article>
-                      );
-                    })
-                  )}
+                          ) : (
+                            colStories.map((story) => {
+                              const isReq9Or10 =
+                                story.requirementNum === 9 ||
+                                story.requirementNum === 10 ||
+                                story.number === 9 ||
+                                story.number === 10;
+                              const highlightCard =
+                                (activeLens === 'task-4' && isReq9Or10) ||
+                                (activeLens === 'task-6' &&
+                                  (col.id === 'in-progress' ||
+                                    col.id === 'done')) ||
+                                (activeLens === 'task-8' &&
+                                  (col.id === 'in-progress' ||
+                                    col.id === 'done'));
+
+                              const isMissingLabel = story.labels.length === 0;
+                              const isMissingEstimate =
+                                (col.id === 'in-progress' ||
+                                  col.id === 'done') &&
+                                (story.estimate === null ||
+                                  story.estimate <= 0);
+                              const isUnassigned =
+                                !story.assignee ||
+                                story.assignee !== project.githubUsername;
+                              const isMissingSprint =
+                                !story.sprint ||
+                                story.sprint !== project.sprint.title;
+                              const isFlagged = Boolean(story.flagged);
+
+                              const cardSurface = isFlagged
+                                ? boardDarkMode
+                                  ? 'bg-[#3B2E16] border-amber-700/70 hover:border-amber-500'
+                                  : 'bg-amber-50/90 border-amber-300 hover:border-amber-400'
+                                : boardDarkMode
+                                  ? 'bg-[#22272B] border-slate-700/80 hover:border-slate-500'
+                                  : 'bg-white border-slate-200 hover:border-slate-300';
+
+                              return (
+                                <article
+                                  key={story.id}
+                                  draggable
+                                  onDragStart={(e) =>
+                                    handleDragStart(e, story.id)
+                                  }
+                                  onClick={() => onSelectStory(story)}
+                                  className={`group rounded-md border p-2.5 transition-all cursor-pointer select-none ${cardSurface} ${
+                                    draggedStoryId === story.id
+                                      ? 'opacity-50'
+                                      : ''
+                                  } ${
+                                    highlightCard
+                                      ? 'ring-1 ring-blue-500 border-blue-500'
+                                      : ''
+                                  }`}
+                                >
+                                  {/* Row 1: Primary Title + Issue Key (strikethrough when Done) */}
+                                  <div className="flex items-start justify-between gap-1.5">
+                                    <h3
+                                      className={`text-xs font-semibold leading-snug transition-colors ${
+                                        boardDarkMode
+                                          ? 'text-slate-100 group-hover:text-blue-400'
+                                          : 'text-slate-900 group-hover:text-blue-700'
+                                      }`}
+                                    >
+                                      {story.title}
+                                    </h3>
+                                    <span
+                                      className={`font-mono text-[10.5px] font-medium tabular-nums shrink-0 ${
+                                        col.id === 'done'
+                                          ? boardDarkMode
+                                            ? 'line-through text-slate-500'
+                                            : 'line-through text-slate-400'
+                                          : boardDarkMode
+                                            ? 'text-slate-400'
+                                            : 'text-slate-500'
+                                      }`}
+                                    >
+                                      {getIssueKey(
+                                        project.repoName,
+                                        story.number
+                                      )}
+                                    </span>
+                                  </div>
+
+                                  {/* Row 2: Auditable Labels + Optional Epic Tag */}
+                                  <div
+                                    className={`mt-1.5 flex flex-wrap items-center gap-1.5 ${
+                                      activeLens === 'task-2' ||
+                                      (activeLens === 'task-4' && isReq9Or10)
+                                        ? 'p-1 -mx-1 rounded bg-blue-500/15 ring-1 ring-blue-500/50'
+                                        : ''
+                                    }`}
+                                  >
+                                    {isMissingLabel ? (
+                                      <span className="text-[11px] font-semibold text-red-600">
+                                        Missing label
+                                      </span>
+                                    ) : (
+                                      story.labels.map((labelId) => {
+                                        const def = AVAILABLE_LABELS.find(
+                                          (l) => l.id === labelId
+                                        );
+                                        return (
+                                          <span
+                                            key={labelId}
+                                            className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10.5px] font-semibold rounded-[3px] border leading-none"
+                                            style={{
+                                              color: def?.text ?? '#334155',
+                                              backgroundColor:
+                                                def?.bg ?? '#F8FAFC',
+                                              borderColor:
+                                                def?.border ?? '#CBD5E1',
+                                            }}
+                                          >
+                                            <span
+                                              className="w-1.5 h-1.5 rounded-[1px] shrink-0"
+                                              style={{
+                                                backgroundColor:
+                                                  def?.swatch ?? '#64748B',
+                                              }}
+                                            />
+                                            {labelId}
+                                          </span>
+                                        );
+                                      })
+                                    )}
+                                    {showEpicTags &&
+                                      (() => {
+                                        const epic = epics.find(
+                                          (e) => e.id === story.epicId
+                                        );
+                                        if (!epic) return null;
+                                        const epStyle =
+                                          EPIC_COLOR_STYLES[epic.color];
+                                        return (
+                                          <span
+                                            title={`Epic: ${epic.title}`}
+                                            className={`px-1 py-0.5 text-[9.5px] font-bold tracking-wide uppercase rounded-[3px] border leading-none ${epStyle.bg} ${epStyle.text} ${epStyle.border}`}
+                                          >
+                                            {epic.key}
+                                          </span>
+                                        );
+                                      })()}
+                                  </div>
+
+                                  {/* Row 3: Sprint & Version */}
+                                  {showSprintRow && (
+                                    <div
+                                      className={`mt-1.5 text-[10.5px] leading-tight flex items-center justify-between gap-1 ${
+                                        activeLens === 'task-8' ||
+                                        activeLens === 'task-5'
+                                          ? 'px-1.5 py-0.5 -mx-1 rounded bg-blue-500/15 text-blue-700 font-semibold ring-1 ring-blue-500/50'
+                                          : isMissingSprint
+                                            ? 'text-red-600 font-semibold'
+                                            : boardDarkMode
+                                              ? 'text-slate-400 font-medium'
+                                              : 'text-slate-600 font-medium'
+                                      }`}
+                                    >
+                                      <span className="truncate">
+                                        {story.sprint
+                                          ? story.sprint
+                                          : 'No sprint assigned'}
+                                      </span>
+                                      {story.version && (
+                                        <span
+                                          className={`font-mono text-[9.5px] shrink-0 ${
+                                            boardDarkMode
+                                              ? 'text-slate-500'
+                                              : 'text-slate-400'
+                                          }`}
+                                        >
+                                          {story.version}
+                                        </span>
+                                      )}
+                                    </div>
+                                  )}
+
+                                  {/* Row 4: Footer Metadata */}
+                                  <div
+                                    className={`mt-2 pt-1.5 border-t flex flex-wrap items-center justify-between gap-1 ${
+                                      boardDarkMode
+                                        ? 'border-slate-700/80'
+                                        : 'border-slate-100'
+                                    }`}
+                                  >
+                                    <div className="flex items-center gap-1.5">
+                                      <IssueTypeIcon
+                                        type={story.issueType}
+                                        className="w-3.5 h-3.5"
+                                      />
+                                      {isFlagged && (
+                                        <span title="Flagged / Blocked">
+                                          <Flag className="w-3 h-3 text-rose-500 fill-rose-500 shrink-0" />
+                                        </span>
+                                      )}
+                                      <span
+                                        className={`font-mono text-[10.5px] tabular-nums ${
+                                          activeLens === 'task-6' &&
+                                          (col.id === 'in-progress' ||
+                                            col.id === 'done')
+                                            ? 'px-1 py-0.5 rounded bg-blue-500/20 font-bold ring-1 ring-blue-500/50'
+                                            : isMissingEstimate
+                                              ? 'text-red-600 font-semibold'
+                                              : boardDarkMode
+                                                ? 'text-slate-100 font-semibold'
+                                                : 'text-slate-900 font-semibold'
+                                        }`}
+                                      >
+                                        {story.estimate !== null
+                                          ? `Est: ${story.estimate} pts`
+                                          : 'No est.'}
+                                      </span>
+                                      {showSubtasksBranches && (
+                                        <>
+                                          {(story.linkedBranches ?? 0) > 0 && (
+                                            <span
+                                              title={`${story.linkedBranches} linked branch(es)/PR(s)`}
+                                              className={`inline-flex items-center gap-0.5 font-mono text-[10px] tabular-nums ${
+                                                boardDarkMode
+                                                  ? 'text-slate-400'
+                                                  : 'text-slate-500'
+                                              }`}
+                                            >
+                                              <GitBranch className="w-2.5 h-2.5" />
+                                              {story.linkedBranches}
+                                            </span>
+                                          )}
+                                          {(story.subtaskCount ?? 0) > 0 && (
+                                            <span
+                                              title={`${story.subtaskCount} subtask(s)`}
+                                              className={`inline-flex items-center gap-0.5 font-mono text-[10px] tabular-nums ${
+                                                boardDarkMode
+                                                  ? 'text-slate-400'
+                                                  : 'text-slate-500'
+                                              }`}
+                                            >
+                                              <ListTree className="w-2.5 h-2.5" />
+                                              {story.subtaskCount}
+                                            </span>
+                                          )}
+                                        </>
+                                      )}
+                                      {showPriorityIcons && (
+                                        <PriorityIcon
+                                          priority={story.priority}
+                                          className="w-3.5 h-3.5"
+                                        />
+                                      )}
+                                    </div>
+
+                                    {/* Assignee */}
+                                    <div
+                                      className={`flex items-center gap-1 min-w-0 ${
+                                        activeLens === 'task-7'
+                                          ? 'px-1.5 py-0.5 -mr-1 rounded bg-blue-500/15 ring-1 ring-blue-500/50'
+                                          : ''
+                                      }`}
+                                    >
+                                      {story.assignee ? (
+                                        <>
+                                          {!avatarError && project.avatarUrl ? (
+                                            <img
+                                              src={project.avatarUrl}
+                                              alt={project.displayName}
+                                              referrerPolicy="no-referrer"
+                                              onError={() =>
+                                                setAvatarError(true)
+                                              }
+                                              className="w-4 h-4 rounded-full object-cover border border-slate-300/60 shrink-0"
+                                            />
+                                          ) : (
+                                            <span className="w-4 h-4 rounded-full bg-slate-800 text-white text-[9px] font-semibold inline-flex items-center justify-center shrink-0">
+                                              {getInitials(project.displayName)}
+                                            </span>
+                                          )}
+                                          <span
+                                            className={`font-mono text-[10.5px] truncate ${
+                                              isUnassigned
+                                                ? 'text-amber-500 font-semibold'
+                                                : boardDarkMode
+                                                  ? 'text-slate-300 font-medium'
+                                                  : 'text-slate-700 font-medium'
+                                            }`}
+                                          >
+                                            @{story.assignee}
+                                          </span>
+                                        </>
+                                      ) : (
+                                        <span className="text-[10.5px] font-semibold text-red-600">
+                                          Unassigned
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                </article>
+                              );
+                            })
+                          )}
+                        </div>
+                      </section>
+                    );
+                  })}
                 </div>
-              </section>
-            );
-          })}
+              </div>
+            ))}
+          </div>
         </div>
+
+        {/* Insights Side Drawer */}
+        {!screenshotMode && (
+          <BoardInsightsDrawer
+            open={insightsOpen}
+            darkMode={boardDarkMode}
+            project={project}
+            onClose={() => setInsightsOpen(false)}
+            onSelectStory={onSelectStory}
+          />
+        )}
       </div>
     </div>
   );

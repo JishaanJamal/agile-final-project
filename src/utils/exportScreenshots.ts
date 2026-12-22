@@ -135,7 +135,9 @@ export async function exportKanbanBoardScreenshot(
   const colHeaderHeight = 58;
   const headerHeight = 84;
   const auditStripHeight = 46;
-  const boardTop = headerHeight + auditStripHeight + 20;
+  const summaryCardHeight = 76;
+  const summaryCardTop = headerHeight + auditStripHeight + 16;
+  const boardTop = summaryCardTop + summaryCardHeight + 16;
   const footerHeight = 42;
   const bottomPad = 24 + footerHeight;
 
@@ -316,6 +318,93 @@ export async function exportKanbanBoardScreenshot(
         ? `Showing ${assignedCount}/${project.stories.length} stories assigned to @${project.githubUsername} across all 5 columns`
         : `5/5 Columns  ·  ${labeledCount}/${project.stories.length} Labeled  ·  ${activeEstimated}/${activeStories.length} In Progress & Done Est.  ·  ${sprintedCount}/${project.stories.length} in ${project.sprint.title}`;
     ctx.fillText(rightSummary, badgeX + badgeW + 16, headerHeight + 28);
+  }
+
+  // Dedicated Story Points Summary Card (Committed · Completed · Remaining)
+  const sprintStories = project.stories.filter(
+    (s) => s.sprint === project.sprint.title
+  );
+  const scopeStories =
+    sprintStories.length > 0 ? sprintStories : project.stories;
+  const committedPts = scopeStories.reduce((s, x) => s + (x.estimate ?? 0), 0);
+  const doneScopeStories = scopeStories.filter((s) => s.column === 'done');
+  const completedPts = doneScopeStories.reduce(
+    (s, x) => s + (x.estimate ?? 0),
+    0
+  );
+  const remainingPts = Math.max(0, committedPts - completedPts);
+  const remainingStoryCount = scopeStories.length - doneScopeStories.length;
+  const completionPct =
+    committedPts > 0 ? Math.round((completedPts / committedPts) * 100) : 0;
+
+  const cardMarginX = 28;
+  const cardW = width - cardMarginX * 2;
+  drawRoundedRect(ctx, cardMarginX, summaryCardTop, cardW, summaryCardHeight, 8);
+  ctx.fillStyle = '#FFFFFF';
+  ctx.fill();
+  ctx.strokeStyle = '#CBD5E1';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+
+  const summaryItems = [
+    {
+      label: 'Total Story Points Committed',
+      sub: `${scopeStories.length} stories ${sprintStories.length > 0 ? 'in sprint' : 'on board'}`,
+      value: `${committedPts} pts`,
+      color: '#0F172A',
+    },
+    {
+      label: 'Completed (Done)',
+      sub: `${doneScopeStories.length} stories · ${completionPct}% complete`,
+      value: `${completedPts} pts`,
+      color: '#047857',
+    },
+    {
+      label: 'Remaining',
+      sub: `${remainingStoryCount} stories left to close`,
+      value: `${remainingPts} pts`,
+      color: '#1D4ED8',
+    },
+  ];
+
+  const sectionW = cardW / 3;
+  summaryItems.forEach((item, idx) => {
+    const sx = cardMarginX + idx * sectionW;
+    if (idx > 0) {
+      ctx.strokeStyle = '#E2E8F0';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(sx, summaryCardTop);
+      ctx.lineTo(sx, summaryCardTop + summaryCardHeight - 5);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = '#64748B';
+    ctx.font = '600 12px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.fillText(item.label, sx + 22, summaryCardTop + 28);
+
+    ctx.fillStyle = '#94A3B8';
+    ctx.font = '500 11px "Plus Jakarta Sans", -apple-system, sans-serif';
+    ctx.fillText(item.sub, sx + 22, summaryCardTop + 48);
+
+    ctx.fillStyle = item.color;
+    ctx.font = '700 22px "JetBrains Mono", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(item.value, sx + sectionW - 22, summaryCardTop + 44);
+    ctx.textAlign = 'left';
+  });
+
+  // Thin progress bar along bottom edge of summary card
+  ctx.fillStyle = '#F1F5F9';
+  ctx.fillRect(cardMarginX + 1, summaryCardTop + summaryCardHeight - 5, cardW - 2, 4);
+  if (completionPct > 0) {
+    ctx.fillStyle = '#059669';
+    ctx.fillRect(
+      cardMarginX + 1,
+      summaryCardTop + summaryCardHeight - 5,
+      Math.round(((cardW - 2) * completionPct) / 100),
+      4
+    );
   }
 
   // 5 Columns Grid — ALL 5 columns completely inside canvas with balanced spacing
@@ -624,8 +713,17 @@ export async function exportBurndownScreenshot(
   }
   ctx.scale(scale, scale);
 
-  const { totalPoints, completedPoints, remainingPoints, series } =
-    computeBurndownSeries(project);
+  const {
+    totalPoints,
+    completedPoints,
+    remainingPoints,
+    avgDailyVelocity,
+    requiredDailyRate,
+    projectedEndRemaining,
+    projectedFinishDay,
+    milestones,
+    series,
+  } = computeBurndownSeries(project);
 
   // Background
   ctx.fillStyle = '#F8FAFC';
@@ -676,8 +774,8 @@ export async function exportBurndownScreenshot(
     { label: 'Completed (Done)', value: `${completedPoints} pts`, color: '#15803D' },
     { label: 'Remaining Work', value: `${remainingPoints} pts`, color: '#1D4ED8' },
     {
-      label: 'Sprint Progress',
-      value: `${totalPoints > 0 ? Math.round((completedPoints / totalPoints) * 100) : 0}%`,
+      label: 'Avg Velocity / Req. Pace',
+      value: `${avgDailyVelocity} / ${requiredDailyRate} pts`,
       color: '#0F172A',
     },
   ];
@@ -697,8 +795,8 @@ export async function exportBurndownScreenshot(
     ctx.fillText(k.label, cx + 24, kpiY + 28);
 
     ctx.fillStyle = k.color;
-    ctx.font = '600 24px "JetBrains Mono", monospace';
-    ctx.fillText(k.value, cx + 24, kpiY + 62);
+    ctx.font = idx === 3 ? '600 20px "JetBrains Mono", monospace' : '600 24px "JetBrains Mono", monospace';
+    ctx.fillText(k.value, cx + 24, kpiY + 61);
   });
 
   // Main Chart Container
@@ -712,36 +810,78 @@ export async function exportBurndownScreenshot(
   ctx.strokeStyle = '#E2E8F0';
   ctx.stroke();
 
-  // Legend
+  // Legend Row (Actual, Ideal, Target Trajectory, Forecast Pace, Milestones)
+  let lx = boxX + 32;
+  const ly = boxY + 32;
+
   ctx.strokeStyle = '#1D4ED8';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(boxX + 32, boxY + 34);
-  ctx.lineTo(boxX + 58, boxY + 34);
+  ctx.moveTo(lx, ly);
+  ctx.lineTo(lx + 24, ly);
   ctx.stroke();
-
   ctx.fillStyle = '#0F172A';
-  ctx.font = '600 13px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Actual Remaining Story Points', boxX + 68, boxY + 38);
+  ctx.font = '600 12.5px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Actual Remaining', lx + 32, ly + 4);
+  lx += 168;
 
   ctx.strokeStyle = '#94A3B8';
   ctx.lineWidth = 2;
   ctx.setLineDash([6, 5]);
   ctx.beginPath();
-  ctx.moveTo(boxX + 310, boxY + 34);
-  ctx.lineTo(boxX + 336, boxY + 34);
+  ctx.moveTo(lx, ly);
+  ctx.lineTo(lx + 24, ly);
   ctx.stroke();
   ctx.setLineDash([]);
-
   ctx.fillStyle = '#475569';
-  ctx.font = '500 13px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('Ideal Burndown Guideline', boxX + 346, boxY + 38);
+  ctx.font = '500 12.5px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Ideal Guideline', lx + 32, ly + 4);
+  lx += 156;
 
-  // Plot geometry
+  ctx.strokeStyle = '#059669';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([2, 4]);
+  ctx.beginPath();
+  ctx.moveTo(lx, ly);
+  ctx.lineTo(lx + 24, ly);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#065F46';
+  ctx.font = '600 12.5px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Target Trajectory', lx + 32, ly + 4);
+  lx += 172;
+
+  ctx.strokeStyle = '#D97706';
+  ctx.lineWidth = 2.5;
+  ctx.setLineDash([6, 4]);
+  ctx.beginPath();
+  ctx.moveTo(lx, ly);
+  ctx.lineTo(lx + 24, ly);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#92400E';
+  ctx.font = '600 12.5px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Forecast Pace', lx + 32, ly + 4);
+  lx += 146;
+
+  // Milestone diamond icon in legend
+  ctx.fillStyle = '#0F172A';
+  ctx.beginPath();
+  ctx.moveTo(lx + 6, ly - 5);
+  ctx.lineTo(lx + 11, ly);
+  ctx.lineTo(lx + 6, ly + 5);
+  ctx.lineTo(lx + 1, ly);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#334155';
+  ctx.font = '600 12.5px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText('Milestone Marker', lx + 20, ly + 4);
+
+  // Plot geometry (extra top room for milestone labels, right room for 50%/25% labels)
   const plotLeft = boxX + 78;
-  const plotRight = boxX + boxW - 44;
-  const plotTop = boxY + 72;
-  const plotBottom = boxY + boxH - 64;
+  const plotRight = boxX + boxW - 76;
+  const plotTop = boxY + 96;
+  const plotBottom = boxY + boxH - 82;
   const plotW = plotRight - plotLeft;
   const plotH = plotBottom - plotTop;
 
@@ -769,6 +909,28 @@ export async function exportBurndownScreenshot(
   });
   ctx.textAlign = 'left';
 
+  // Horizontal target threshold guides (50% & 25% remaining)
+  if (totalPoints > 0) {
+    [
+      { label: '50% left', value: totalPoints * 0.5 },
+      { label: '25% left', value: totalPoints * 0.25 },
+    ].forEach((guide) => {
+      const gy = yForVal(guide.value);
+      ctx.strokeStyle = 'rgba(5, 150, 105, 0.35)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([2, 4]);
+      ctx.beginPath();
+      ctx.moveTo(plotLeft, gy);
+      ctx.lineTo(plotRight, gy);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.fillStyle = '#047857';
+      ctx.font = '600 10.5px "JetBrains Mono", monospace';
+      ctx.fillText(guide.label, plotRight + 8, gy + 4);
+    });
+  }
+
   // Y axis rotated title
   ctx.save();
   ctx.translate(boxX + 26, plotTop + plotH / 2);
@@ -779,14 +941,74 @@ export async function exportBurndownScreenshot(
   ctx.fillText('Remaining Story Points', 0, 0);
   ctx.restore();
 
+  // Milestone Vertical Guides & Diamond Markers
+  milestones.forEach((ms) => {
+    const idx = series.findIndex((s) => s.day === ms.day);
+    if (idx < 0) return;
+    const x = xForIdx(idx);
+    const idealY = yForVal(ms.targetRemaining);
+    const color =
+      ms.status === 'reached'
+        ? '#047857'
+        : ms.status === 'current'
+          ? '#1D4ED8'
+          : '#475569';
+
+    ctx.strokeStyle =
+      ms.status === 'upcoming'
+        ? 'rgba(71, 85, 105, 0.28)'
+        : 'rgba(4, 120, 87, 0.35)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.beginPath();
+    ctx.moveTo(x, plotTop - 10);
+    ctx.lineTo(x, plotBottom);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Top anchor diamond
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, plotTop - 14);
+    ctx.lineTo(x + 4, plotTop - 10);
+    ctx.lineTo(x, plotTop - 6);
+    ctx.lineTo(x - 4, plotTop - 10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Label alignment at ends
+    ctx.textAlign =
+      idx === 0 ? 'left' : idx === series.length - 1 ? 'right' : 'center';
+    ctx.fillStyle = color;
+    ctx.font = '700 11px "Plus Jakarta Sans", sans-serif';
+    ctx.fillText(ms.shortLabel, x, plotTop - 32);
+    ctx.fillStyle = '#64748B';
+    ctx.font = '500 10px "JetBrains Mono", monospace';
+    ctx.fillText(`D${ms.day} · ${ms.targetRemaining}p`, x, plotTop - 19);
+    ctx.textAlign = 'left';
+
+    // Diamond marker on ideal guideline
+    ctx.fillStyle = color;
+    ctx.strokeStyle = '#FFFFFF';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(x, idealY - 6);
+    ctx.lineTo(x + 6, idealY);
+    ctx.lineTo(x, idealY + 6);
+    ctx.lineTo(x - 6, idealY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  });
+
   // X axis labels & today marker
   series.forEach((pt, idx) => {
     const x = xForIdx(idx);
     const isToday = pt.day === project.sprint.currentDay;
     if (isToday) {
-      ctx.strokeStyle = '#94A3B8';
-      ctx.lineWidth = 1;
-      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = 'rgba(29, 78, 216, 0.45)';
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 3]);
       ctx.beginPath();
       ctx.moveTo(x, plotTop);
       ctx.lineTo(x, plotBottom);
@@ -794,9 +1016,9 @@ export async function exportBurndownScreenshot(
       ctx.setLineDash([]);
     }
     ctx.fillStyle = isToday ? '#0F172A' : '#64748B';
-    ctx.font = `${isToday ? '600' : '400'} 12px "JetBrains Mono", monospace`;
+    ctx.font = `${isToday ? '700' : '400'} 12px "JetBrains Mono", monospace`;
     ctx.textAlign = 'center';
-    ctx.fillText(pt.label, x, plotBottom + 28);
+    ctx.fillText(pt.label, x, plotBottom + 24);
   });
   ctx.textAlign = 'left';
 
@@ -838,6 +1060,61 @@ export async function exportBurndownScreenshot(
   ctx.stroke();
   ctx.setLineDash([]);
 
+  // Target Trajectory Line (Current Day -> Day N at 0 pts)
+  const targetPts = series
+    .map((pt, idx) => ({ pt, idx }))
+    .filter((item) => item.pt.targetTrajectory !== null);
+  if (targetPts.length > 1) {
+    ctx.strokeStyle = '#059669';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([2, 4]);
+    ctx.beginPath();
+    targetPts.forEach(({ pt, idx }, i) => {
+      const x = xForIdx(idx);
+      const y = yForVal(pt.targetTrajectory!);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  // Velocity-Based Forecast Trajectory
+  const forecastPts = series
+    .map((pt, idx) => ({ pt, idx }))
+    .filter((item) => item.pt.projectedRemaining !== null);
+  if (forecastPts.length > 1) {
+    ctx.strokeStyle = '#D97706';
+    ctx.lineWidth = 2.5;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    forecastPts.forEach(({ pt, idx }, i) => {
+      const x = xForIdx(idx);
+      const y = yForVal(pt.projectedRemaining!);
+      if (i === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    const last = forecastPts[forecastPts.length - 1];
+    const fx = xForIdx(last.idx);
+    const fy = yForVal(last.pt.projectedRemaining!);
+    ctx.beginPath();
+    ctx.arc(fx, fy, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#FEF3C7';
+    ctx.fill();
+    ctx.strokeStyle = '#D97706';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#92400E';
+    ctx.font = '700 11px "JetBrains Mono", monospace';
+    ctx.textAlign = 'right';
+    ctx.fillText(`Est. ${last.pt.projectedRemaining} pts`, fx, Math.max(plotTop + 14, fy - 11));
+    ctx.textAlign = 'left';
+  }
+
   // Actual Line
   if (actualPts.length > 0) {
     ctx.strokeStyle = '#1D4ED8';
@@ -872,6 +1149,31 @@ export async function exportBurndownScreenshot(
     });
     ctx.textAlign = 'left';
   }
+
+  // Compact Forecasting Footer inside Chart Box
+  ctx.strokeStyle = '#E2E8F0';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(boxX + 32, boxY + boxH - 42);
+  ctx.lineTo(boxX + boxW - 32, boxY + boxH - 42);
+  ctx.stroke();
+
+  const forecastLabel =
+    remainingPoints === 0
+      ? 'Forecast: Sprint complete'
+      : projectedEndRemaining === 0 && projectedFinishDay !== null
+        ? `Forecast: On track to finish Day ${Math.min(projectedFinishDay, project.sprint.durationDays)}`
+        : projectedFinishDay !== null
+          ? `Forecast: ${projectedEndRemaining} pts over target at Day ${project.sprint.durationDays} (est. finish Day ${projectedFinishDay})`
+          : 'Forecast: Complete a story to calculate velocity';
+
+  ctx.fillStyle = '#334155';
+  ctx.font = '600 12px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(
+    `Avg velocity: ${avgDailyVelocity} pts/day  ·  Required target pace: ${requiredDailyRate} pts/day  ·  ${forecastLabel}`,
+    boxX + 32,
+    boxY + boxH - 18
+  );
 
   drawFooter(ctx, width, height, footerHeight);
 
