@@ -269,7 +269,7 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
     <div className="h-full w-full flex flex-col bg-white overflow-hidden">
       {/* Authentic Jira Software Top Navigation Bar */}
       {!screenshotMode && (
-        <div className="h-12 shrink-0 bg-white border-b border-slate-200 px-4 flex items-center justify-between gap-4 z-20">
+        <div className="h-10 shrink-0 bg-white border-b border-slate-200 px-3 flex items-center justify-between gap-3 z-20">
           <div className="flex items-center gap-4 min-w-0">
             {/* Jira Brand Mark */}
             <button
@@ -420,7 +420,7 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
             }`}
           >
             {/* Project header */}
-            <div className="px-3 py-3 border-b border-slate-200/80 flex items-center justify-between gap-2">
+            <div className="px-2.5 py-2 border-b border-slate-200/80 flex items-center justify-between gap-2">
               {sidebarOpen ? (
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-7 h-7 rounded bg-indigo-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
@@ -505,7 +505,13 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
         )}
 
         {/* Active Jira Software Module */}
-        <div className="flex-1 min-w-0 min-h-0 overflow-y-auto bg-white">
+        <div
+          className={`flex-1 min-w-0 min-h-0 bg-white ${
+            section === 'board' || section === 'pages' || section === 'roadmap'
+              ? 'overflow-hidden flex flex-col'
+              : 'overflow-y-auto'
+          }`}
+        >
           {section === 'summary' && (
             <JiraSummaryView
               project={project}

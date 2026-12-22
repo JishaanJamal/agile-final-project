@@ -325,16 +325,16 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
   return (
     <div className="h-full overflow-y-auto bg-white">
-      <div className="max-w-[1440px] mx-auto px-6 py-5 space-y-5">
+      <div className="max-w-[1440px] mx-auto px-4 py-2.5 space-y-2.5">
         {/* Top Header matching Jira Product Discovery */}
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
-            <div className="text-xs text-slate-500">
-              Projects / <span className="font-mono">{project.repoName}</span> /
-              Product Discovery
-            </div>
-            <div className="mt-0.5 flex flex-wrap items-center gap-2.5">
-              <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="hidden sm:inline text-[11px] text-slate-400">
+                <span className="font-mono">{project.repoName}</span> /
+                Product Discovery /
+              </span>
+              <h1 className="text-base font-semibold tracking-tight text-slate-900">
                 {mode === 'intake'
                   ? 'Idea intake'
                   : mode === 'all-ideas'
@@ -444,7 +444,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
         )}
 
         {/* 8-View Product Discovery Bar matching screenshot */}
-        <div className="flex items-center justify-between gap-2 overflow-x-auto pb-1 border-b border-slate-200">
+        <div className="flex items-center justify-between gap-2 overflow-x-auto border-b border-slate-200">
           <div className="flex items-center gap-1">
             {(
               [
@@ -491,7 +491,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setMode(tab.id)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-2 text-xs font-semibold rounded-t-md border-b-2 whitespace-nowrap transition-colors ${
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold rounded-t-md border-b-2 whitespace-nowrap transition-colors ${
                     active
                       ? 'border-blue-700 text-blue-800 bg-blue-50/60'
                       : 'border-transparent text-slate-600 hover:text-slate-900 hover:bg-slate-50'
@@ -614,9 +614,9 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
         {/* Mode: Jira Product Discovery Now / Next / Later Roadmap Board */}
         {mode === 'ideas' && (
-          <div className="space-y-4">
+          <div className="space-y-2.5">
             {/* Toolbar matching screenshot */}
-            <div className="flex flex-wrap items-center justify-between gap-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-blue-50 text-blue-800 border border-blue-200 text-xs font-semibold">
                   Column · Roadmap
@@ -762,14 +762,14 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                       }
                       setDraggedIdeaId(null);
                     }}
-                    className={`rounded-xl bg-[#F3F0FA]/80 p-3 flex flex-col min-h-[420px] transition-all ${
+                    className={`rounded-xl bg-[#F3F0FA]/80 p-2.5 flex flex-col min-h-[280px] transition-all ${
                       isDropTarget
                         ? 'ring-2 ring-blue-500 bg-blue-50/60'
                         : 'border border-slate-200/70'
                     }`}
                   >
                     {/* Column Header */}
-                    <div className="flex items-center justify-between mb-3 px-0.5">
+                    <div className="flex items-center justify-between mb-2 px-0.5">
                       <span
                         className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-semibold ${col.pillBg} ${col.pillText}`}
                       >
@@ -782,7 +782,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                     </div>
 
                     {/* Idea Cards */}
-                    <div className="space-y-2.5 flex-1">
+                    <div className="space-y-2 flex-1">
                       {(groupBy === 'goal'
                         ? (Object.keys(GOAL_META) as RoadmapIdeaGoal[])
                             .map((g) => ({
@@ -820,11 +820,11 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                                   setDropHorizon(null);
                                 }}
                                 onClick={() => setEditingIdea(idea)}
-                                className={`rounded-lg bg-white border border-slate-200/90 p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:shadow-sm transition-all cursor-pointer space-y-2.5 ${
+                                className={`rounded-lg bg-white border border-slate-200/90 p-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.04)] hover:border-blue-300 hover:shadow-sm transition-all cursor-pointer space-y-1.5 ${
                                   draggedIdeaId === idea.id ? 'opacity-40' : ''
                                 }`}
                               >
-                                <h3 className="text-[13px] font-semibold text-slate-900 leading-snug">
+                                <h3 className="text-[12.5px] font-semibold text-slate-900 leading-snug">
                                   {idea.title}
                                 </h3>
 

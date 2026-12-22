@@ -60,14 +60,14 @@ export const DevPracticesView: React.FC<DevPracticesViewProps> = ({
 
   return (
     <div className="h-full overflow-y-auto bg-slate-50/60">
-      <div className="max-w-5xl mx-auto px-6 py-6 space-y-6">
+      <div className="max-w-5xl mx-auto px-5 py-3.5 space-y-3.5">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-slate-200">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900">
               Key Features of Effective Software Development
             </h1>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="text-xs text-slate-500">
               Core engineering pillars applied across {project.repoName} and{' '}
               {project.sprint.title}.
             </p>
@@ -75,7 +75,7 @@ export const DevPracticesView: React.FC<DevPracticesViewProps> = ({
           <button
             type="button"
             onClick={onToggleScreenshotMode}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
           >
             {screenshotMode ? (
               <>

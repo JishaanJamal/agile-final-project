@@ -163,6 +163,10 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const [insightsOpen, setInsightsOpen] = useState(false);
   const [viewSettingsOpen, setViewSettingsOpen] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [summaryOpen, setSummaryOpen] = useState(false);
+  const [lensOpen, setLensOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [compactCards, setCompactCards] = useState(false);
   const [collapsedLanes, setCollapsedLanes] = useState<Record<string, boolean>>({});
   const [boardStarred, setBoardStarred] = useState<boolean>(() => {
@@ -192,6 +196,13 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const [dragOverColumn, setDragOverColumn] = useState<ColumnId | null>(null);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
   const [avatarError, setAvatarError] = useState(false);
+
+  const activeExtraFilterCount =
+    (labelFilter !== 'all' ? 1 : 0) +
+    (epicFilter !== 'all' ? 1 : 0) +
+    (typeFilter !== 'all' ? 1 : 0) +
+    (versionFilter !== 'all' ? 1 : 0) +
+    (groupBy !== 'none' ? 1 : 0);
 
   const epics = project.epics ?? DEFAULT_EPICS;
   const versions = project.versions ?? DEFAULT_VERSIONS;
@@ -465,53 +476,66 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   return (
     <div className="flex flex-col h-full min-h-0">
-      {/* Prominent Active Assignee Filter Banner at the Very Top of the Kanban Board */}
+      {/* Row 1: Ultra-Compact Sprint Header + Inline Metrics + Primary Actions */}
       <div
-        className={`flex flex-wrap items-center justify-between gap-3 px-4 xl:px-5 py-2 border-b transition-colors ${
-          assigneeFilter !== 'all'
-            ? 'bg-blue-50 border-blue-200'
-            : 'bg-slate-50 border-slate-200'
+        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-3 xl:px-4 py-1.5 bg-white border-b border-slate-200 transition-colors shrink-0 ${
+          activeLens === 'task-5'
+            ? 'ring-2 ring-inset ring-blue-600 bg-blue-50/40'
+            : ''
         }`}
       >
-        <div className="flex flex-wrap items-center gap-2.5 min-w-0">
-          {assigneeFilter !== 'all' ? (
-            <>
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-blue-700 text-white text-xs font-semibold rounded-md shrink-0">
-                <Filter className="w-3.5 h-3.5 shrink-0" />
-                <span>
-                  Filtered by assignee:{' '}
-                  <span className="font-mono">{assigneeFilter}</span>
-                </span>
-              </span>
-              <span className="text-xs font-medium text-blue-950 tabular-nums">
-                Showing {filteredStories.length} of {project.stories.length}{' '}
-                stories assigned to{' '}
-                <span className="font-mono font-semibold">
-                  @{assigneeFilter}
-                </span>
-              </span>
-            </>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 text-xs text-slate-600">
-              <Filter className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              Showing all stories (no assignee filter applied)
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 min-w-0">
+          <h1 className="text-sm font-semibold tracking-tight text-slate-900 whitespace-nowrap">
+            {project.sprint.title || 'Untitled Sprint'}
+          </h1>
+          <span className="hidden sm:inline font-mono text-[11px] text-slate-500">
+            {project.githubUsername}/{project.repoName}
+          </span>
+          <span className="hidden lg:inline-flex items-center gap-1 text-[11px] text-slate-500 tabular-nums">
+            <Calendar className="w-3 h-3 text-slate-400" />
+            {project.sprint.startDate}–{project.sprint.endDate}
+          </span>
+          <span
+            className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-100 text-[11px] font-mono tabular-nums text-slate-800 whitespace-nowrap"
+            title={`${labeledCount}/${project.stories.length} labeled · ${inProgAndDoneStats.estimated}/${inProgAndDoneStats.total} active/done estimated · ${sprintedCount}/${project.stories.length} in sprint · ${totalBoardPoints} pts total`}
+          >
+            <span className="font-semibold text-emerald-700">
+              {storyPointSummary.completedPoints}
             </span>
-          )}
-        </div>
+            <span className="text-slate-400">/</span>
+            <span className="font-semibold">
+              {storyPointSummary.committedPoints} pts
+            </span>
+            <span className="text-slate-300">·</span>
+            <span className="text-slate-600">
+              {storyPointSummary.doneCount}/{storyPointSummary.totalStories} done
+            </span>
+            <span className="hidden md:inline text-slate-300">·</span>
+            <span className="hidden md:inline text-emerald-700 font-medium">
+              {labeledCount}/{project.stories.length} labeled
+            </span>
+          </span>
 
-        <div className="flex items-center gap-2 shrink-0">
+          {/* Compact inline assignee filter chip */}
           {assigneeFilter !== 'all' ? (
-            <button
-              type="button"
-              onClick={() => {
-                setAssigneeFilter('all');
-                setSearchQuery('');
-              }}
-              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-900 bg-white border border-blue-300 rounded-md hover:bg-blue-100 transition-colors whitespace-nowrap"
-            >
-              <X className="w-3.5 h-3.5" />
-              Clear Assignee Filter
-            </button>
+            <span className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 bg-blue-700 text-white text-[11px] font-semibold rounded shrink-0">
+              <Filter className="w-3 h-3 shrink-0" />
+              <span className="font-mono">@{assigneeFilter}</span>
+              <span className="text-blue-200 font-normal tabular-nums">
+                ({filteredStories.length}/{project.stories.length})
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setAssigneeFilter('all');
+                  setSearchQuery('');
+                }}
+                aria-label="Clear assignee filter"
+                className="ml-0.5 p-0.5 rounded hover:bg-blue-600"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
           ) : (
             <button
               type="button"
@@ -519,69 +543,35 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 setAssigneeFilter(project.githubUsername);
                 setSearchQuery(`assignee:@${project.githubUsername}`);
               }}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-blue-800 bg-blue-50 border border-blue-200 rounded hover:bg-blue-100 transition-colors whitespace-nowrap"
             >
-              <Filter className="w-3.5 h-3.5" />
-              Filter by assignee: {project.githubUsername}
+              <Filter className="w-3 h-3" />@{project.githubUsername}
             </button>
           )}
         </div>
-      </div>
 
-      {/* Compact Sprint & Auditable Summary Header — always visible, zero bloat */}
-      <div
-        className={`flex flex-wrap items-center justify-between gap-3 px-4 xl:px-5 py-2.5 bg-white border-b border-slate-200 transition-colors ${
-          activeLens === 'task-5'
-            ? 'ring-2 ring-inset ring-blue-600 bg-blue-50/40'
-            : ''
-        }`}
-      >
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <h1 className="text-sm xl:text-base font-semibold tracking-tight text-slate-900">
-              {project.sprint.title || 'Untitled Sprint'}
-            </h1>
-            <span className="text-slate-300" aria-hidden="true">
-              /
-            </span>
-            <span className="font-mono text-xs text-slate-600">
-              {project.githubUsername}/{project.repoName}
-            </span>
-          </div>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-slate-600 tabular-nums">
-            <span className="inline-flex items-center gap-1">
-              <Calendar className="w-3 h-3 text-slate-400" />
-              {project.sprint.startDate} to {project.sprint.endDate}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="inline-flex items-center gap-1 text-emerald-700 font-medium">
-              <CheckCircle2 className="w-3 h-3" />
-              {labeledCount}/{project.stories.length} labeled
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-medium text-slate-700">
-              {inProgAndDoneStats.estimated}/{inProgAndDoneStats.total} In Progress & Done estimated
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-medium text-slate-700">
-              {sprintedCount}/{project.stories.length} in Sprint
-            </span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono font-semibold text-slate-900">
-              {totalBoardPoints} pts total
-            </span>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           {!screenshotMode && (
             <>
+              <button
+                type="button"
+                onClick={() => setSummaryOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap ${
+                  summaryOpen
+                    ? 'bg-emerald-50 text-emerald-800 border-emerald-300'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                }`}
+                title="Toggle Story Points Summary Card"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Summary
+              </button>
               <button
                 type="button"
                 onClick={toggleBoardStar}
                 aria-label={boardStarred ? 'Unstar board' : 'Star board'}
                 title={boardStarred ? 'Remove from starred' : 'Star this board'}
-                className={`p-1.5 rounded-md border transition-colors ${
+                className={`p-1 rounded-md border transition-colors ${
                   boardStarred
                     ? 'text-amber-500 border-amber-200 bg-amber-50'
                     : 'text-slate-400 border-slate-200 bg-white hover:text-slate-700 hover:bg-slate-50'
@@ -597,7 +587,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                   onClick={() => setMoreMenuOpen((v) => !v)}
                   aria-label="More board actions"
                   title="More board actions"
-                  className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors"
+                  className="p-1 rounded-md border border-slate-200 bg-white text-slate-500 hover:text-slate-900 hover:bg-slate-50 transition-colors"
                 >
                   <MoreHorizontal className="w-3.5 h-3.5" />
                 </button>
@@ -676,7 +666,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       }}
                       className="w-full px-3 py-2 text-left hover:bg-slate-50"
                     >
-                      Sprint settings
+                      Edit Sprint / Settings
                     </button>
                     <button
                       type="button"
@@ -693,32 +683,25 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
               </div>
               <button
                 type="button"
-                onClick={onOpenSettings}
-                className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-md hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0"
-              >
-                Edit Sprint
-              </button>
-              <button
-                type="button"
                 onClick={onOpenCompleteSprint}
-                className="px-2.5 py-1.5 text-xs font-medium text-slate-800 bg-slate-100 border border-slate-300 rounded-md hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0"
+                className="hidden sm:inline-flex px-2 py-1 text-[11px] font-medium text-slate-800 bg-slate-100 border border-slate-300 rounded-md hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0"
               >
                 Complete sprint
               </button>
               <button
                 type="button"
                 onClick={() => onCreateStory('product-backlog')}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors whitespace-nowrap shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
-                Add Story
+                Story
               </button>
             </>
           )}
           <button
             type="button"
             onClick={onToggleScreenshotMode}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-slate-100 rounded-md hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0"
+            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-slate-700 bg-slate-100 rounded-md hover:bg-slate-200 transition-colors whitespace-nowrap shrink-0"
             title={
               screenshotMode
                 ? 'Exit clean full-board view'
@@ -728,97 +711,26 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             {screenshotMode ? (
               <>
                 <Minimize2 className="w-3.5 h-3.5" />
-                Exit Full Board View
+                Exit Full
               </>
             ) : (
               <>
                 <Maximize2 className="w-3.5 h-3.5" />
-                Full Board View
+                Full Board
               </>
             )}
           </button>
         </div>
       </div>
 
-      {/* Dedicated Story Points Summary Card (Committed · Completed · Remaining) */}
-      <div className="px-4 xl:px-5 pt-3 pb-2 bg-slate-50/70">
-        <section
-          aria-label="Story points summary"
-          className="bg-white border border-slate-200 rounded-lg overflow-hidden"
-        >
-          <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
-            <div className="px-4 py-3 flex items-baseline justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-medium text-slate-500">
-                  Total Story Points Committed
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
-                  {storyPointSummary.totalStories} stories{' '}
-                  {storyPointSummary.isSprintScoped ? 'in sprint' : 'on board'}
-                </p>
-              </div>
-              <p className="font-mono text-2xl font-semibold text-slate-900 tabular-nums shrink-0">
-                {storyPointSummary.committedPoints}{' '}
-                <span className="text-xs font-normal text-slate-500">pts</span>
-              </p>
-            </div>
-
-            <div className="px-4 py-3 flex items-baseline justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-medium text-slate-500">
-                  Completed (Done)
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
-                  {storyPointSummary.doneCount} stories ·{' '}
-                  {storyPointSummary.completionPct}% complete
-                </p>
-              </div>
-              <p className="font-mono text-2xl font-semibold text-emerald-700 tabular-nums shrink-0">
-                {storyPointSummary.completedPoints}{' '}
-                <span className="text-xs font-normal text-slate-500">pts</span>
-              </p>
-            </div>
-
-            <div className="px-4 py-3 flex items-baseline justify-between gap-3">
-              <div>
-                <p className="text-[11px] font-medium text-slate-500">
-                  Remaining
-                </p>
-                <p className="mt-0.5 text-[11px] text-slate-400 tabular-nums">
-                  {storyPointSummary.remainingStories} stories left to close
-                </p>
-              </div>
-              <p className="font-mono text-2xl font-semibold text-blue-700 tabular-nums shrink-0">
-                {storyPointSummary.remainingPoints}{' '}
-                <span className="text-xs font-normal text-slate-500">pts</span>
-              </p>
-            </div>
-          </div>
-
-          <div
-            className="h-1 w-full bg-slate-100"
-            role="progressbar"
-            aria-valuenow={storyPointSummary.completionPct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label="Sprint story points completion"
-          >
-            <div
-              className="h-full bg-emerald-600 transition-all duration-200"
-              style={{ width: `${storyPointSummary.completionPct}%` }}
-            />
-          </div>
-        </section>
-      </div>
-
-      {/* Compact Single-Row Interactive Toolbar (Hidden in Clean Screenshot Mode) */}
+      {/* Row 2: Slim Interactive Control Strip (Toggle panels open on click) */}
       {!screenshotMode && (
-        <div className="px-4 xl:px-5 py-2 bg-slate-50 border-b border-slate-200 space-y-2">
+        <div className="px-3 xl:px-4 py-1.5 bg-slate-50 border-b border-slate-200 space-y-1.5 shrink-0">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            {/* Search + Label filter + Quick Fixes */}
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {/* Compact Search */}
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Search className="w-3 h-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
@@ -831,9 +743,9 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                   }}
                   placeholder={`assignee:@${project.githubUsername}`}
                   aria-label="Filter Kanban stories"
-                  className={`pl-8 pr-6 py-1 text-xs font-mono bg-white rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 w-56 ${
+                  className={`pl-7 pr-6 py-1 text-[11px] font-mono bg-white rounded-md text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 w-44 sm:w-52 ${
                     activeLens === 'task-7' || searchQuery.includes('assignee:')
-                      ? 'border border-blue-600 ring-1 ring-blue-600/25 font-medium'
+                      ? 'border border-blue-600 font-medium'
                       : 'border border-slate-200'
                   }`}
                 />
@@ -845,15 +757,15 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       setAssigneeFilter('all');
                     }}
                     aria-label="Clear filter"
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
                   >
-                    <X className="w-3.5 h-3.5" />
+                    <X className="w-3 h-3" />
                   </button>
                 )}
               </div>
 
               {/* Quick Avatar Filter Stack */}
-              <div className="flex items-center -space-x-1.5 px-1">
+              <div className="flex items-center -space-x-1.5 px-0.5">
                 <button
                   type="button"
                   onClick={() => {
@@ -865,9 +777,9 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                     setSearchQuery(next === 'all' ? '' : `assignee:@${next}`);
                   }}
                   title={`Toggle filter: @${project.githubUsername}`}
-                  className={`relative w-7 h-7 rounded-full border-2 overflow-hidden transition-transform hover:z-10 hover:scale-105 ${
+                  className={`relative w-6 h-6 rounded-full border-2 overflow-hidden transition-transform hover:z-10 hover:scale-105 ${
                     assigneeFilter === project.githubUsername
-                      ? 'border-blue-600 ring-2 ring-blue-500/30 z-10'
+                      ? 'border-blue-600 ring-1 ring-blue-500/30 z-10'
                       : 'border-white'
                   }`}
                 >
@@ -880,7 +792,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       className="w-full h-full object-cover"
                     />
                   ) : (
-                    <span className="w-full h-full bg-slate-800 text-white text-[10px] font-semibold inline-flex items-center justify-center">
+                    <span className="w-full h-full bg-slate-800 text-white text-[9px] font-semibold inline-flex items-center justify-center">
                       {getInitials(project.displayName)}
                     </span>
                   )}
@@ -892,7 +804,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                     setSearchQuery('');
                   }}
                   title="Show all assignees"
-                  className={`w-7 h-7 rounded-full border-2 border-white text-[10px] font-semibold inline-flex items-center justify-center transition-colors ${
+                  className={`w-6 h-6 rounded-full border-2 border-white text-[9px] font-semibold inline-flex items-center justify-center transition-colors ${
                     assigneeFilter === 'all'
                       ? 'bg-slate-200 text-slate-900'
                       : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
@@ -902,127 +814,37 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 </button>
               </div>
 
-              <select
-                value={assigneeFilter}
-                onChange={(e) => {
-                  const next = e.target.value;
-                  setAssigneeFilter(next);
-                  setSearchQuery(next === 'all' ? '' : `assignee:@${next}`);
-                }}
-                aria-label="Filter by assignee"
-                className={`px-2 py-1 text-xs font-mono bg-white rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600 ${
-                  assigneeFilter !== 'all'
-                    ? 'border border-blue-600 text-blue-900 font-semibold'
-                    : 'border border-slate-200 text-slate-700'
+              <button
+                type="button"
+                onClick={() => setFiltersOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap ${
+                  filtersOpen || activeExtraFilterCount > 0
+                    ? 'bg-blue-50 text-blue-800 border-blue-300'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <option value={project.githubUsername}>
-                  Assignee: @{project.githubUsername}
-                </option>
-                <option value="all">All Assignees</option>
-              </select>
-
-              <select
-                value={labelFilter}
-                onChange={(e) =>
-                  setLabelFilter(e.target.value as StoryLabel | 'all')
-                }
-                aria-label="Filter by label"
-                className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              >
-                <option value="all">All Labels</option>
-                {AVAILABLE_LABELS.map((lbl) => (
-                  <option key={lbl.id} value={lbl.id}>
-                    {lbl.label}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={epicFilter}
-                onChange={(e) => setEpicFilter(e.target.value)}
-                aria-label="Filter by epic"
-                className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              >
-                <option value="all">All Epics</option>
-                {epics.map((ep) => (
-                  <option key={ep.id} value={ep.id}>
-                    {ep.title}
-                  </option>
-                ))}
-                <option value="none">No Epic</option>
-              </select>
-
-              <select
-                value={typeFilter}
-                onChange={(e) =>
-                  setTypeFilter(e.target.value as IssueType | 'all')
-                }
-                aria-label="Filter by type"
-                className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              >
-                <option value="all">All Types</option>
-                {(Object.keys(ISSUE_TYPE_LABELS) as IssueType[]).map((t) => (
-                  <option key={t} value={t}>
-                    {ISSUE_TYPE_LABELS[t]}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                value={versionFilter}
-                onChange={(e) => setVersionFilter(e.target.value)}
-                aria-label="Filter by version"
-                className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-              >
-                <option value="all">All Versions</option>
-                {versions.map((v) => (
-                  <option key={v} value={v}>
-                    {v}
-                  </option>
-                ))}
-              </select>
-
-              <div className="inline-flex items-center gap-1.5 pl-1">
-                <span className="text-[10.5px] font-semibold uppercase tracking-wide text-slate-500">
-                  Group by
-                </span>
-                <select
-                  value={groupBy}
-                  onChange={(e) =>
-                    setGroupBy(
-                      e.target.value as
-                        | 'none'
-                        | 'epic'
-                        | 'priority'
-                        | 'type'
-                        | 'assignee'
-                    )
-                  }
-                  aria-label="Group board by"
-                  className="px-2 py-1 text-xs bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
-                >
-                  <option value="none">None</option>
-                  <option value="epic">Epic</option>
-                  <option value="priority">Priority</option>
-                  <option value="type">Type</option>
-                  <option value="assignee">Assignee</option>
-                </select>
-              </div>
+                <Filter className="w-3 h-3" />
+                Filters
+                {activeExtraFilterCount > 0 && (
+                  <span className="px-1 rounded-full bg-blue-700 text-white text-[9.5px] font-bold leading-tight">
+                    {activeExtraFilterCount}
+                  </span>
+                )}
+              </button>
 
               <button
                 type="button"
                 onClick={() => setWipModalOpen(true)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap ${
                   wipBreachCount > 0
                     ? 'bg-rose-50 text-rose-700 border-rose-300 hover:bg-rose-100'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <Gauge className="w-3.5 h-3.5" />
-                WIP Limits
+                <Gauge className="w-3 h-3" />
+                WIP
                 {wipBreachCount > 0 && (
-                  <span className="px-1.5 py-0.2 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-tight">
+                  <span className="px-1 rounded-full bg-rose-600 text-white text-[9.5px] font-bold leading-tight">
                     {wipBreachCount}
                   </span>
                 )}
@@ -1031,13 +853,13 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
               <button
                 type="button"
                 onClick={() => setInsightsOpen((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap ${
                   insightsOpen
                     ? 'bg-blue-50 text-blue-800 border-blue-300'
                     : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                <BarChart3 className="w-3.5 h-3.5" />
+                <BarChart3 className="w-3 h-3" />
                 Insights
               </button>
 
@@ -1045,17 +867,17 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 <button
                   type="button"
                   onClick={() => setViewSettingsOpen((v) => !v)}
-                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors whitespace-nowrap ${
+                  className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap ${
                     viewSettingsOpen
                       ? 'bg-slate-900 text-white border-slate-900'
                       : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
                   }`}
                 >
-                  <SlidersHorizontal className="w-3.5 h-3.5" />
-                  View settings
+                  <SlidersHorizontal className="w-3 h-3" />
+                  View
                 </button>
                 {viewSettingsOpen && (
-                  <div className="absolute right-0 lg:left-0 lg:right-auto mt-1.5 w-60 z-40 bg-white border border-slate-200 rounded-lg shadow-lg p-3 space-y-2.5 text-xs text-slate-700">
+                  <div className="absolute right-0 sm:left-0 sm:right-auto mt-1.5 w-60 z-40 bg-white border border-slate-200 rounded-lg shadow-lg p-3 space-y-2.5 text-xs text-slate-700">
                     <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
                       <span className="font-semibold text-slate-900">
                         Board display
@@ -1142,10 +964,10 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 <button
                   type="button"
                   onClick={onAssignAllToUser}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 whitespace-nowrap"
                 >
-                  <UserCheck className="w-3.5 h-3.5" />
-                  Assign {unassignedCount} to @{project.githubUsername}
+                  <UserCheck className="w-3 h-3" />
+                  Assign {unassignedCount}
                 </button>
               )}
 
@@ -1153,15 +975,203 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 <button
                   type="button"
                   onClick={onAssignAllToSprint}
-                  className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium text-amber-800 bg-amber-50 border border-amber-200 rounded-md hover:bg-amber-100 whitespace-nowrap"
                 >
                   Link {unsprintedCount} to Sprint
                 </button>
               )}
             </div>
 
-            {/* Direct Full-Board Screenshot Exporter (Guaranteed zero clipping) */}
-            <div className="flex items-center gap-2 shrink-0">
+            {/* Right-side compact toggles: Audit Lens + Export */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => setLensOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap ${
+                  lensOpen || activeLens !== 'none'
+                    ? 'bg-slate-900 text-white border-slate-900'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <Camera className="w-3 h-3" />
+                {activeLens !== 'none' ? activeLensConfig.label : 'Audit Lens'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setExportOpen((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap ${
+                  exportOpen
+                    ? 'bg-blue-50 text-blue-800 border-blue-300'
+                    : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                }`}
+              >
+                <Download className="w-3 h-3 text-blue-700" />
+                Export
+              </button>
+            </div>
+          </div>
+
+          {/* Expandable Filters Bar */}
+          {filtersOpen && (
+            <div className="flex flex-wrap items-center gap-1.5 pt-1.5 border-t border-slate-200/80">
+              <select
+                value={assigneeFilter}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setAssigneeFilter(next);
+                  setSearchQuery(next === 'all' ? '' : `assignee:@${next}`);
+                }}
+                aria-label="Filter by assignee"
+                className={`px-2 py-1 text-[11px] font-mono bg-white rounded-md focus:outline-none focus:border-blue-600 ${
+                  assigneeFilter !== 'all'
+                    ? 'border border-blue-600 text-blue-900 font-semibold'
+                    : 'border border-slate-200 text-slate-700'
+                }`}
+              >
+                <option value={project.githubUsername}>
+                  Assignee: @{project.githubUsername}
+                </option>
+                <option value="all">All Assignees</option>
+              </select>
+
+              <select
+                value={labelFilter}
+                onChange={(e) =>
+                  setLabelFilter(e.target.value as StoryLabel | 'all')
+                }
+                aria-label="Filter by label"
+                className="px-2 py-1 text-[11px] bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:border-blue-600"
+              >
+                <option value="all">All Labels</option>
+                {AVAILABLE_LABELS.map((lbl) => (
+                  <option key={lbl.id} value={lbl.id}>
+                    {lbl.label}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={epicFilter}
+                onChange={(e) => setEpicFilter(e.target.value)}
+                aria-label="Filter by epic"
+                className="px-2 py-1 text-[11px] bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:border-blue-600"
+              >
+                <option value="all">All Epics</option>
+                {epics.map((ep) => (
+                  <option key={ep.id} value={ep.id}>
+                    {ep.title}
+                  </option>
+                ))}
+                <option value="none">No Epic</option>
+              </select>
+
+              <select
+                value={typeFilter}
+                onChange={(e) =>
+                  setTypeFilter(e.target.value as IssueType | 'all')
+                }
+                aria-label="Filter by type"
+                className="px-2 py-1 text-[11px] bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:border-blue-600"
+              >
+                <option value="all">All Types</option>
+                {(Object.keys(ISSUE_TYPE_LABELS) as IssueType[]).map((t) => (
+                  <option key={t} value={t}>
+                    {ISSUE_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={versionFilter}
+                onChange={(e) => setVersionFilter(e.target.value)}
+                aria-label="Filter by version"
+                className="px-2 py-1 text-[11px] bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:border-blue-600"
+              >
+                <option value="all">All Versions</option>
+                {versions.map((v) => (
+                  <option key={v} value={v}>
+                    {v}
+                  </option>
+                ))}
+              </select>
+
+              <div className="inline-flex items-center gap-1 pl-1">
+                <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
+                  Group
+                </span>
+                <select
+                  value={groupBy}
+                  onChange={(e) =>
+                    setGroupBy(
+                      e.target.value as
+                        | 'none'
+                        | 'epic'
+                        | 'priority'
+                        | 'type'
+                        | 'assignee'
+                    )
+                  }
+                  aria-label="Group board by"
+                  className="px-2 py-1 text-[11px] bg-white border border-slate-200 rounded-md text-slate-700 focus:outline-none focus:border-blue-600"
+                >
+                  <option value="none">None</option>
+                  <option value="epic">Epic</option>
+                  <option value="priority">Priority</option>
+                  <option value="type">Type</option>
+                  <option value="assignee">Assignee</option>
+                </select>
+              </div>
+
+              {activeExtraFilterCount > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLabelFilter('all');
+                    setEpicFilter('all');
+                    setTypeFilter('all');
+                    setVersionFilter('all');
+                    setGroupBy('none');
+                  }}
+                  className="ml-auto text-[11px] font-medium text-blue-700 hover:underline px-1.5"
+                >
+                  Reset filters
+                </button>
+              )}
+            </div>
+          )}
+
+          {/* Expandable Audit Lens Strip */}
+          {lensOpen && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/80">
+              <div className="flex flex-wrap items-center gap-1">
+                {LENS_OPTIONS.map((opt) => {
+                  const isActive =
+                    activeLens === opt.id ||
+                    (activeLens === 'task-1' && opt.id === 'none');
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onChangeLens(opt.id)}
+                      className={`px-2 py-0.5 text-[11px] font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
+                        isActive
+                          ? 'bg-slate-900 text-white'
+                          : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <p className="text-[11px] text-slate-600">{activeLensConfig.hint}</p>
+            </div>
+          )}
+
+          {/* Expandable Export Controls */}
+          {exportOpen && (
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1.5 border-t border-slate-200/80">
               <div
                 className="inline-flex items-center bg-slate-200/70 p-0.5 rounded-md"
                 role="group"
@@ -1170,7 +1180,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 <button
                   type="button"
                   onClick={() => setExportFormat('png')}
-                  className={`px-2 py-0.5 text-xs font-mono rounded transition-colors ${
+                  className={`px-2 py-0.5 text-[11px] font-mono rounded transition-colors ${
                     exportFormat === 'png'
                       ? 'bg-white text-slate-900 shadow-xs font-medium'
                       : 'text-slate-600 hover:text-slate-900'
@@ -1181,7 +1191,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 <button
                   type="button"
                   onClick={() => setExportFormat('jpeg')}
-                  className={`px-2 py-0.5 text-xs font-mono rounded transition-colors ${
+                  className={`px-2 py-0.5 text-[11px] font-mono rounded transition-colors ${
                     exportFormat === 'jpeg'
                       ? 'bg-white text-slate-900 shadow-xs font-medium'
                       : 'text-slate-600 hover:text-slate-900'
@@ -1200,7 +1210,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                     exportFormat
                   )
                 }
-                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-slate-900 bg-white border border-slate-300 rounded-md hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium text-slate-900 bg-white border border-slate-300 rounded-md hover:bg-slate-100 transition-colors whitespace-nowrap shrink-0"
               >
                 <Download className="w-3.5 h-3.5 text-blue-700" />
                 Export Full Board{' '}
@@ -1209,37 +1219,80 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                 </span>
               </button>
             </div>
-          </div>
+          )}
+        </div>
+      )}
 
-          {/* Interactive Grading Task Lens Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/80">
-            <div className="flex flex-wrap items-center gap-1">
-              <span className="text-[11px] font-medium text-slate-500 mr-1 inline-flex items-center gap-1">
-                <Camera className="w-3 h-3 text-slate-400" />
-                Audit Lens:
-              </span>
-              {LENS_OPTIONS.map((opt) => {
-                const isActive =
-                  activeLens === opt.id ||
-                  (activeLens === 'task-1' && opt.id === 'none');
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => onChangeLens(opt.id)}
-                    className={`px-2 py-0.5 text-[11px] font-medium rounded transition-colors whitespace-nowrap shrink-0 ${
-                      isActive
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/70'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                );
-              })}
+      {/* Expandable Story Points Summary Card (Always shown in Full Board / Estimate Audit Lens) */}
+      {(summaryOpen || screenshotMode || activeLens === 'task-6') && (
+        <div className="px-3 xl:px-4 pt-2 pb-1.5 bg-slate-50/70 border-b border-slate-200 shrink-0">
+          <section
+            aria-label="Story points summary"
+            className="bg-white border border-slate-200 rounded-lg overflow-hidden"
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-200">
+              <div className="px-3.5 py-2 flex items-baseline justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Total Story Points Committed
+                  </p>
+                  <p className="text-[10.5px] text-slate-400 tabular-nums">
+                    {storyPointSummary.totalStories} stories{' '}
+                    {storyPointSummary.isSprintScoped ? 'in sprint' : 'on board'}
+                  </p>
+                </div>
+                <p className="font-mono text-xl font-semibold text-slate-900 tabular-nums shrink-0">
+                  {storyPointSummary.committedPoints}{' '}
+                  <span className="text-xs font-normal text-slate-500">pts</span>
+                </p>
+              </div>
+
+              <div className="px-3.5 py-2 flex items-baseline justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Completed (Done)
+                  </p>
+                  <p className="text-[10.5px] text-slate-400 tabular-nums">
+                    {storyPointSummary.doneCount} stories ·{' '}
+                    {storyPointSummary.completionPct}% complete
+                  </p>
+                </div>
+                <p className="font-mono text-xl font-semibold text-emerald-700 tabular-nums shrink-0">
+                  {storyPointSummary.completedPoints}{' '}
+                  <span className="text-xs font-normal text-slate-500">pts</span>
+                </p>
+              </div>
+
+              <div className="px-3.5 py-2 flex items-baseline justify-between gap-2">
+                <div>
+                  <p className="text-[11px] font-medium text-slate-500">
+                    Remaining
+                  </p>
+                  <p className="text-[10.5px] text-slate-400 tabular-nums">
+                    {storyPointSummary.remainingStories} stories left to close
+                  </p>
+                </div>
+                <p className="font-mono text-xl font-semibold text-blue-700 tabular-nums shrink-0">
+                  {storyPointSummary.remainingPoints}{' '}
+                  <span className="text-xs font-normal text-slate-500">pts</span>
+                </p>
+              </div>
             </div>
-            <p className="text-[11px] text-slate-600">{activeLensConfig.hint}</p>
-          </div>
+
+            <div
+              className="h-1 w-full bg-slate-100"
+              role="progressbar"
+              aria-valuenow={storyPointSummary.completionPct}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label="Sprint story points completion"
+            >
+              <div
+                className="h-full bg-emerald-600 transition-all duration-200"
+                style={{ width: `${storyPointSummary.completionPct}%` }}
+              />
+            </div>
+          </section>
         </div>
       )}
 
@@ -1303,7 +1356,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
       {/* 5-Column Full-Fit Kanban Viewport + Optional Insights Side Drawer */}
       <div className="flex-1 min-h-0 flex overflow-hidden">
         <div
-          className={`flex-1 overflow-y-auto overflow-x-auto p-3 xl:p-4 kanban-scroll transition-colors ${
+          className={`flex-1 overflow-y-auto overflow-x-auto p-2.5 xl:p-3 kanban-scroll transition-colors ${
             boardDarkMode ? 'bg-[#1D2125]' : 'bg-slate-50/70'
           }`}
         >

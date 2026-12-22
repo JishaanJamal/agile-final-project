@@ -219,14 +219,14 @@ export const SprintPlanningView: React.FC<SprintPlanningViewProps> = ({
 
   return (
     <div className="h-full overflow-y-auto bg-white">
-      <div className="max-w-6xl mx-auto px-6 py-6 space-y-7">
+      <div className="max-w-6xl mx-auto px-5 py-3 space-y-4">
         {/* Header */}
-        <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-2.5 border-b border-slate-200">
           <div>
-            <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+            <h1 className="text-lg font-semibold tracking-tight text-slate-900">
               Sprint Planning
             </h1>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="text-xs text-slate-500">
               {project.sprint.title} · {project.sprint.startDate} to{' '}
               {project.sprint.endDate} · Click any step in the loop to inspect
               live metrics and planning checklists.

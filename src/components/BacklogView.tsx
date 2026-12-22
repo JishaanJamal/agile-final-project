@@ -259,29 +259,29 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
 
   return (
     <div className="h-full overflow-y-auto bg-slate-50/70">
-      <div className="max-w-7xl mx-auto px-6 py-6 space-y-5">
+      <div className="max-w-7xl mx-auto px-4 py-3 space-y-3">
         {/* Header */}
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <div className="text-xs text-slate-500">
-              Projects / <span className="font-mono">{project.repoName}</span>
-            </div>
-            <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-slate-900">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-baseline gap-2">
+            <h1 className="text-base font-semibold tracking-tight text-slate-900">
               Backlog
             </h1>
+            <span className="text-[11px] text-slate-500">
+              <span className="font-mono">{project.repoName}</span>
+            </span>
           </div>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onOpenSettings}
-              className="px-3 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
+              className="px-2.5 py-1 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors whitespace-nowrap"
             >
               Edit Sprint
             </button>
             <button
               type="button"
               onClick={() => onCreateStory('product-backlog')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-white bg-blue-700 rounded-md hover:bg-blue-800 transition-colors whitespace-nowrap"
             >
               <Plus className="w-3.5 h-3.5" />
               Create Issue
@@ -290,7 +290,7 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
         </div>
 
         {/* Filter Toolbar (Search, Avatar Stack, Epic, Label, Version) */}
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="relative w-56">
             <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
