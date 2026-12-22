@@ -1,5 +1,6 @@
 import {
   ColumnMeta,
+  ConfluenceStickyNote,
   Epic,
   HistoricalSprint,
   ProjectState,
@@ -240,6 +241,119 @@ export const DEFAULT_EPICS: Epic[] = [
 
 export const DEFAULT_VERSIONS: string[] = ['v1.0', 'v1.1', 'v2.0'];
 
+export const DEFAULT_CONFLUENCE_NOTES: ConfluenceStickyNote[] = [
+  // To do (5 sticky notes)
+  {
+    id: 'conf-1',
+    column: 'todo',
+    text: 'Draft API contract docs for /counters endpoints',
+    author: DEFAULT_USERNAME,
+    stamps: { 'thumbs-up': 2 },
+    createdAt: '2026-12-10T08:00:00Z',
+  },
+  {
+    id: 'conf-2',
+    column: 'todo',
+    text: 'Review Docker multi-stage build size targets',
+    author: DEFAULT_USERNAME,
+    createdAt: '2026-12-10T08:10:00Z',
+  },
+  {
+    id: 'conf-3',
+    column: 'todo',
+    text: 'Add CI coverage threshold badge to README',
+    author: 'priya-nair',
+    createdAt: '2026-12-10T08:20:00Z',
+  },
+  {
+    id: 'conf-4',
+    column: 'todo',
+    text: 'Prepare Sprint 2 backlog refinement agenda',
+    author: DEFAULT_USERNAME,
+    createdAt: '2026-12-10T08:30:00Z',
+  },
+  {
+    id: 'conf-5',
+    column: 'todo',
+    text: 'Audit Gherkin edge cases for reset endpoint',
+    author: 'david-chen',
+    createdAt: '2026-12-10T08:40:00Z',
+  },
+  // In progress (2 sticky notes)
+  {
+    id: 'conf-6',
+    column: 'in-progress',
+    text: 'Implement GET /counters list pagination response',
+    author: DEFAULT_USERNAME,
+    stamps: { heart: 1, 'thumbs-up': 2 },
+    createdAt: '2026-12-10T09:00:00Z',
+  },
+  {
+    id: 'conf-7',
+    column: 'in-progress',
+    text: 'Wire POST /counters/reset zero-state handler',
+    author: DEFAULT_USERNAME,
+    createdAt: '2026-12-10T09:15:00Z',
+  },
+  // In review (2 sticky notes)
+  {
+    id: 'conf-8',
+    column: 'in-review',
+    text: 'Verify GET /counters/:name 404 error payload',
+    author: 'priya-nair',
+    stamps: { 'thumbs-up': 1 },
+    createdAt: '2026-12-10T09:30:00Z',
+  },
+  {
+    id: 'conf-9',
+    column: 'in-review',
+    text: 'Peer review persistence adapter interface PR',
+    author: 'david-chen',
+    createdAt: '2026-12-10T09:45:00Z',
+  },
+  // Blocked (2 sticky notes)
+  {
+    id: 'conf-10',
+    column: 'blocked',
+    text: 'Waiting on staging DB secret key rotation',
+    author: DEFAULT_USERNAME,
+    locked: true,
+    createdAt: '2026-12-10T10:00:00Z',
+  },
+  {
+    id: 'conf-11',
+    column: 'blocked',
+    text: 'Clarify rate-limit headers with platform team',
+    author: 'priya-nair',
+    createdAt: '2026-12-10T10:15:00Z',
+  },
+  // Done (3 sticky notes)
+  {
+    id: 'conf-12',
+    column: 'done',
+    text: 'Create base counter service & health endpoint',
+    author: DEFAULT_USERNAME,
+    stamps: { party: 3, 'thumbs-up': 2 },
+    createdAt: '2026-12-08T11:00:00Z',
+  },
+  {
+    id: 'conf-13',
+    column: 'done',
+    text: 'Deploy counter API v1.0 over HTTPS',
+    author: DEFAULT_USERNAME,
+    stamps: { heart: 2, party: 1 },
+    createdAt: '2026-12-09T14:00:00Z',
+  },
+  {
+    id: 'conf-14',
+    column: 'done',
+    text: 'Standardize user-story.md Gherkin template',
+    author: DEFAULT_USERNAME,
+    stamps: { 'thumbs-up': 4 },
+    createdAt: '2026-12-09T16:30:00Z',
+  },
+];
+
 export function createDefaultProjectState(): ProjectState {
   return {
     repoName: DEFAULT_REPO,
@@ -257,6 +371,10 @@ export function createDefaultProjectState(): ProjectState {
     versions: [...DEFAULT_VERSIONS],
     historicalSprints: DEFAULT_HISTORICAL_SPRINTS.map((s) => ({ ...s })),
     retrospectiveItems: DEFAULT_RETRO_ITEMS.map((item) => ({ ...item })),
+    confluenceNotes: DEFAULT_CONFLUENCE_NOTES.map((n) => ({
+      ...n,
+      stamps: n.stamps ? { ...n.stamps } : undefined,
+    })),
     userStoryTemplate: DEFAULT_USER_STORY_TEMPLATE,
     submittedRepoUrl: `https://github.com/${DEFAULT_USERNAME}/${DEFAULT_REPO}/blob/main/.github/ISSUE_TEMPLATE/user-story.md`,
     exportedProofs: {},

@@ -6,6 +6,7 @@ import {
   GanttChartSquare,
   Kanban,
   Layers,
+  LayoutGrid,
   Menu,
   MessageSquareText,
   SlidersHorizontal,
@@ -16,6 +17,7 @@ import {
 import { BacklogView } from './components/BacklogView';
 import { BurndownView } from './components/BurndownView';
 import { CompleteSprintModal } from './components/CompleteSprintModal';
+import { ConfluenceDashboard } from './components/ConfluenceDashboard';
 import { KanbanBoard } from './components/KanbanBoard';
 import { RetrospectiveView } from './components/RetrospectiveView';
 import { RoadmapView } from './components/RoadmapView';
@@ -25,6 +27,7 @@ import { TemplateStudio } from './components/TemplateStudio';
 import { WorkspaceSettingsModal } from './components/WorkspaceSettingsModal';
 import {
   AVATAR_ASSET_PATH,
+  DEFAULT_CONFLUENCE_NOTES,
   DEFAULT_EPICS,
   DEFAULT_HISTORICAL_SPRINTS,
   DEFAULT_RETRO_ITEMS,
@@ -33,6 +36,9 @@ import {
 } from './data/defaultProject';
 import {
   ColumnId,
+  ConfluenceColumnId,
+  ConfluenceStamp,
+  ConfluenceStickyNote,
   Epic,
   ExportFormat,
   HistoricalSprint,
@@ -90,6 +96,12 @@ function loadInitialProject(): ProjectState {
       retrospectiveItems: Array.isArray(parsed.retrospectiveItems)
         ? parsed.retrospectiveItems
         : DEFAULT_RETRO_ITEMS.map((item) => ({ ...item })),
+      confluenceNotes: Array.isArray(parsed.confluenceNotes)
+        ? parsed.confluenceNotes
+        : DEFAULT_CONFLUENCE_NOTES.map((n) => ({
+            ...n,
+            stamps: n.stamps ? { ...n.stamps } : undefined,
+          })),
       avatarUrl: parsed.avatarUrl || AVATAR_ASSET_PATH,
       exportedProofs: parsed.exportedProofs ?? {},
     };
@@ -123,6 +135,12 @@ const NAV_ITEMS: {
     icon: Kanban,
   },
   {
+    id: 'confluence',
+    label: 'Confluence Dashboard',
+    subtitle: 'Whiteboard & Sticky Notes',
+    icon: LayoutGrid,
+  },
+  {
     id: 'template',
     label: 'Issue Template',
     subtitle: 'Task 3 · user-story.md',
@@ -152,6 +170,7 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   roadmap: 'Roadmap',
   backlog: 'Backlog',
   board: 'Kanban Board',
+  confluence: 'Confluence Dashboard',
   template: 'Issue Template',
   burndown: 'Burndown Chart',
   retrospective: 'Sprint Retrospective',
@@ -376,6 +395,139 @@ export default function App() {
         prev.retrospectiveItems ?? DEFAULT_RETRO_ITEMS
       ).map((item) => (item.id === itemId ? { ...item, category } : item)),
     }));
+  };
+
+  const handleAddConfluenceNote = (
+    column: ConfluenceColumnId,
+    text: string
+  ) => {
+    const newNote: ConfluenceStickyNote = {
+      id: `conf-${Date.now()}`,
+      column,
+      text,
+      author: project.githubUsername,
+      createdAt: new Date().toISOString(),
+    };
+    setProject((prev) => ({
+      ...prev,
+      confluenceNotes: [
+        ...(prev.confluenceNotes ?? DEFAULT_CONFLUENCE_NOTES),
+        newNote,
+      ],
+    }));
+    showToast('Added sticky note');
+  };
+
+  const handleUpdateConfluenceNote = (
+    noteId: string,
+    updates: Partial<Omit<ConfluenceStickyNote, 'id' | 'createdAt'>>
+  ) => {
+    setProject((prev) => ({
+      ...prev,
+      confluenceNotes: (
+        prev.confluenceNotes ?? DEFAULT_CONFLUENCE_NOTES
+      ).map((n) => (n.id === noteId ? { ...n, ...updates } : n)),
+    }));
+  };
+
+  const handleDeleteConfluenceNote = (noteId: string) => {
+    setProject((prev) => ({
+      ...prev,
+      confluenceNotes: (
+        prev.confluenceNotes ?? DEFAULT_CONFLUENCE_NOTES
+      ).filter((n) => n.id !== noteId),
+    }));
+    showToast('Deleted sticky note');
+  };
+
+  const handleMoveConfluenceNote = (
+    noteId: string,
+    column: ConfluenceColumnId
+  ) => {
+    setProject((prev) => ({
+      ...prev,
+      confluenceNotes: (
+        prev.confluenceNotes ?? DEFAULT_CONFLUENCE_NOTES
+      ).map((n) => (n.id === noteId ? { ...n, column } : n)),
+    }));
+  };
+
+  const handleToggleConfluenceStamp = (
+    noteId: string,
+    stamp: ConfluenceStamp
+  ) => {
+    setProject((prev) => ({
+      ...prev,
+      confluenceNotes: (
+        prev.confluenceNotes ?? DEFAULT_CONFLUENCE_NOTES
+      ).map((n) => {
+        if (n.id !== noteId) return n;
+        const currentStamps = n.stamps ?? {};
+        return {
+          ...n,
+          stamps: {
+            ...currentStamps,
+            [stamp]: (currentStamps[stamp] ?? 0) + 1,
+          },
+        };
+      }),
+    }));
+  };
+
+  const handleDuplicateConfluenceNote = (
+    sourceNote: ConfluenceStickyNote,
+    targetColumn?: ConfluenceColumnId
+  ) => {
+    const clone: ConfluenceStickyNote = {
+      ...sourceNote,
+      id: `conf-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+      column: targetColumn ?? sourceNote.column,
+      locked: false,
+      stamps: sourceNote.stamps ? { ...sourceNote.stamps } : undefined,
+      createdAt: new Date().toISOString(),
+    };
+    setProject((prev) => ({
+      ...prev,
+      confluenceNotes: [
+        ...(prev.confluenceNotes ?? DEFAULT_CONFLUENCE_NOTES),
+        clone,
+      ],
+    }));
+    showToast('Duplicated sticky note');
+  };
+
+  const handleClearConfluenceStamps = () => {
+    setProject((prev) => ({
+      ...prev,
+      confluenceNotes: (
+        prev.confluenceNotes ?? DEFAULT_CONFLUENCE_NOTES
+      ).map((n) => ({ ...n, stamps: undefined })),
+    }));
+    showToast('Cleared all stamps');
+  };
+
+  const handleSyncConfluenceFromKanban = () => {
+    const columnMap: Record<ColumnId, ConfluenceColumnId> = {
+      'product-backlog': 'todo',
+      'sprint-backlog': 'todo',
+      'in-progress': 'in-progress',
+      'review-qa': 'in-review',
+      done: 'done',
+    };
+    setProject((prev) => {
+      const synced: ConfluenceStickyNote[] = prev.stories.map((story) => ({
+        id: `conf-sync-${story.id}`,
+        column: story.flagged ? 'blocked' : columnMap[story.column],
+        text: `#${story.number} ${story.title}`,
+        author: story.assignee ?? prev.githubUsername,
+        createdAt: new Date().toISOString(),
+      }));
+      return {
+        ...prev,
+        confluenceNotes: synced,
+      };
+    });
+    showToast('Synced Confluence Dashboard with Kanban stories');
   };
 
   const handleCreateEpic = (epic: Omit<Epic, 'id'>) => {
@@ -850,6 +1002,23 @@ export default function App() {
                 setSelectedStory(null);
                 setScreenshotMode((v) => !v);
               }}
+            />
+          )}
+
+          {activeView === 'confluence' && (
+            <ConfluenceDashboard
+              project={project}
+              onAddNote={handleAddConfluenceNote}
+              onUpdateNote={handleUpdateConfluenceNote}
+              onDeleteNote={handleDeleteConfluenceNote}
+              onMoveNote={handleMoveConfluenceNote}
+              onToggleStamp={handleToggleConfluenceStamp}
+              onDuplicateNote={handleDuplicateConfluenceNote}
+              onClearAllStamps={handleClearConfluenceStamps}
+              onSyncFromKanban={handleSyncConfluenceFromKanban}
+              onNotify={showToast}
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
             />
           )}
 

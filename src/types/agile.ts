@@ -99,10 +99,30 @@ export interface RetroItem {
   resolved?: boolean;
 }
 
+export type ConfluenceColumnId =
+  | 'todo'
+  | 'in-progress'
+  | 'in-review'
+  | 'blocked'
+  | 'done';
+
+export type ConfluenceStamp = 'thumbs-up' | 'heart' | 'party';
+
+export interface ConfluenceStickyNote {
+  id: string;
+  column: ConfluenceColumnId;
+  text: string;
+  author: string;
+  locked?: boolean;
+  stamps?: Partial<Record<ConfluenceStamp, number>>;
+  createdAt: string;
+}
+
 export type WorkspaceView =
   | 'roadmap'
   | 'backlog'
   | 'board'
+  | 'confluence'
   | 'template'
   | 'burndown'
   | 'retrospective'
@@ -124,6 +144,7 @@ export interface ProjectState {
   versions?: string[];
   historicalSprints?: HistoricalSprint[];
   retrospectiveItems?: RetroItem[];
+  confluenceNotes?: ConfluenceStickyNote[];
   stories: UserStory[];
   userStoryTemplate: string;
   submittedRepoUrl: string;
