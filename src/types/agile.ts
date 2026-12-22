@@ -118,6 +118,8 @@ export interface ConfluenceStickyNote {
   createdAt: string;
 }
 
+export type TeamPhaseId = 'forming' | 'storming' | 'norming' | 'performing';
+
 export type WorkspaceView =
   | 'roadmap'
   | 'backlog'
@@ -126,6 +128,7 @@ export type WorkspaceView =
   | 'template'
   | 'burndown'
   | 'retrospective'
+  | 'team-phases'
   | 'audit';
 
 export interface ExportedProof {
@@ -145,6 +148,8 @@ export interface ProjectState {
   historicalSprints?: HistoricalSprint[];
   retrospectiveItems?: RetroItem[];
   confluenceNotes?: ConfluenceStickyNote[];
+  teamPhase?: TeamPhaseId;
+  teamPhaseNotes?: Partial<Record<TeamPhaseId, string>>;
   stories: UserStory[];
   userStoryTemplate: string;
   submittedRepoUrl: string;

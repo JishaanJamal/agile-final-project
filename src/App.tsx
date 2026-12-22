@@ -12,6 +12,7 @@ import {
   SlidersHorizontal,
   Tag,
   TrendingDown,
+  Users,
   X,
 } from 'lucide-react';
 import { BacklogView } from './components/BacklogView';
@@ -23,6 +24,7 @@ import { RetrospectiveView } from './components/RetrospectiveView';
 import { RoadmapView } from './components/RoadmapView';
 import { StoryDrawer } from './components/StoryDrawer';
 import { SubmissionAuditView } from './components/SubmissionAuditView';
+import { TeamPhasesView } from './components/TeamPhasesView';
 import { TemplateStudio } from './components/TemplateStudio';
 import { WorkspaceSettingsModal } from './components/WorkspaceSettingsModal';
 import {
@@ -46,6 +48,7 @@ import {
   RetroCategory,
   RetroItem,
   TaskLens,
+  TeamPhaseId,
   UserStory,
   WorkspaceView,
 } from './types/agile';
@@ -102,6 +105,8 @@ function loadInitialProject(): ProjectState {
             ...n,
             stamps: n.stamps ? { ...n.stamps } : undefined,
           })),
+      teamPhase: parsed.teamPhase ?? 'norming',
+      teamPhaseNotes: parsed.teamPhaseNotes ?? {},
       avatarUrl: parsed.avatarUrl || AVATAR_ASSET_PATH,
       exportedProofs: parsed.exportedProofs ?? {},
     };
@@ -159,6 +164,12 @@ const NAV_ITEMS: {
     icon: MessageSquareText,
   },
   {
+    id: 'team-phases',
+    label: 'Team Phases',
+    subtitle: 'Group Development Cycle',
+    icon: Users,
+  },
+  {
     id: 'audit',
     label: 'Submission Audit',
     subtitle: 'All 9 Tasks · 20 pts',
@@ -174,6 +185,7 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   template: 'Issue Template',
   burndown: 'Burndown Chart',
   retrospective: 'Sprint Retrospective',
+  'team-phases': 'Phases of Group Development',
   audit: 'Submission Audit',
 };
 
@@ -1076,6 +1088,27 @@ export default function App() {
               onVoteRetroItem={handleVoteRetroItem}
               onMoveRetroItem={handleMoveRetroItem}
               onNotify={showToast}
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
+            />
+          )}
+
+          {activeView === 'team-phases' && (
+            <TeamPhasesView
+              project={project}
+              onSelectPhase={(teamPhase: TeamPhaseId) => {
+                setProject((prev) => ({ ...prev, teamPhase }));
+                showToast(`Set current phase to ${teamPhase.toUpperCase()}`);
+              }}
+              onUpdatePhaseNote={(phase: TeamPhaseId, note: string) =>
+                setProject((prev) => ({
+                  ...prev,
+                  teamPhaseNotes: {
+                    ...(prev.teamPhaseNotes ?? {}),
+                    [phase]: note,
+                  },
+                }))
+              }
               screenshotMode={screenshotMode}
               onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
             />
