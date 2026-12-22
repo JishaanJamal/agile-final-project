@@ -56,6 +56,8 @@ export interface UserStory {
   linkedBranches?: number;
   flagged?: boolean;
   subtaskCount?: number;
+  comments?: IssueComment[];
+  timeLoggedHours?: number;
 }
 
 export interface SprintConfig {
@@ -139,11 +141,31 @@ export interface RoadmapIdea {
   notes?: string;
 }
 
+export interface IssueComment {
+  id: string;
+  author: string;
+  text: string;
+  createdAt: string;
+}
+
+export type ReleaseStatus = 'unreleased' | 'released' | 'archived';
+
+export interface ReleaseVersion {
+  id: string;
+  name: string;
+  description: string;
+  status: ReleaseStatus;
+  releaseDate: string;
+}
+
 export type WorkspaceView =
   | 'roadmap'
   | 'backlog'
   | 'sprint-planning'
   | 'board'
+  | 'issues'
+  | 'releases'
+  | 'reports'
   | 'confluence'
   | 'template'
   | 'burndown'
@@ -167,6 +189,7 @@ export interface ProjectState {
   sprint: SprintConfig;
   epics?: Epic[];
   versions?: string[];
+  releaseVersions?: ReleaseVersion[];
   historicalSprints?: HistoricalSprint[];
   retrospectiveItems?: RetroItem[];
   confluenceNotes?: ConfluenceStickyNote[];

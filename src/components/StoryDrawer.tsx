@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Flag, Plus, Trash2, X } from 'lucide-react';
+import { Clock, Flag, MessageSquare, Plus, Send, Trash2, X } from 'lucide-react';
 import {
   AVAILABLE_LABELS,
   DEFAULT_EPICS,
@@ -10,6 +10,7 @@ import {
 import {
   ColumnId,
   GherkinCriterion,
+  IssueComment,
   IssueType,
   ProjectState,
   StoryLabel,
@@ -39,12 +40,45 @@ export const StoryDrawer: React.FC<StoryDrawerProps> = ({
   onDelete,
 }) => {
   const [draft, setDraft] = useState<UserStory | null>(story);
+  const [commentDraft, setCommentDraft] = useState('');
 
   useEffect(() => {
-    setDraft(story ? { ...story, acceptanceCriteria: [...story.acceptanceCriteria] } : null);
+    setDraft(
+      story
+        ? {
+            ...story,
+            acceptanceCriteria: [...story.acceptanceCriteria],
+            comments: story.comments ? [...story.comments] : [],
+          }
+        : null
+    );
+    setCommentDraft('');
   }, [story]);
 
   if (!draft) return null;
+
+  const handleAddComment = () => {
+    const trimmed = commentDraft.trim();
+    if (!trimmed) return;
+    const newComment: IssueComment = {
+      id: `cmt-${Date.now()}`,
+      author: project.githubUsername,
+      text: trimmed,
+      createdAt: new Date().toISOString(),
+    };
+    setDraft((prev) =>
+      prev ? { ...prev, comments: [...(prev.comments ?? []), newComment] } : prev
+    );
+    setCommentDraft('');
+  };
+
+  const handleDeleteComment = (commentId: string) => {
+    setDraft((prev) =>
+      prev
+        ? { ...prev, comments: (prev.comments ?? []).filter((c) => c.id !== commentId) }
+        : prev
+    );
+  };
 
   const toggleLabel = (label: StoryLabel) => {
     setDraft((prev) => {
@@ -409,6 +443,26 @@ export const StoryDrawer: React.FC<StoryDrawerProps> = ({
                 <span className="text-xs font-medium">Flagged / Blocked</span>
               </label>
             </div>
+
+            <div className="col-span-2">
+              <label className="flex items-center gap-1.5 text-xs font-medium text-slate-700 mb-1.5">
+                <Clock className="w-3.5 h-3.5 text-slate-400" />
+                Time Logged (hours)
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={0.5}
+                value={draft.timeLoggedHours ?? 0}
+                onChange={(e) =>
+                  setDraft({
+                    ...draft,
+                    timeLoggedHours: Math.max(0, Number(e.target.value) || 0),
+                  })
+                }
+                className="w-40 px-3 py-1.5 text-sm font-mono text-slate-900 bg-white border border-slate-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-600/20 focus:border-blue-600"
+              />
+            </div>
           </div>
 
           {draft.column === 'done' && (
@@ -599,6 +653,70 @@ export const StoryDrawer: React.FC<StoryDrawerProps> = ({
                 </div>
               ))}
             </div>
+          </div>
+          {/* Jira Comments Thread */}
+          <div className="pt-4 border-t border-slate-200 space-y-3">
+            <h3 className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+              <MessageSquare className="w-3.5 h-3.5 text-slate-500" />
+              Comments ({draft.comments?.length ?? 0})
+            </h3>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={commentDraft}
+                onChange={(e) => setCommentDraft(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleAddComment();
+                  }
+                }}
+                placeholder="Add a comment..."
+                className="flex-1 px-3 py-1.5 text-xs bg-slate-50 border border-slate-300 rounded-md focus:bg-white focus:outline-none focus:border-blue-600"
+              />
+              <button
+                type="button"
+                onClick={handleAddComment}
+                disabled={!commentDraft.trim()}
+                className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium bg-slate-900 text-white rounded-md hover:bg-slate-800 disabled:opacity-40"
+              >
+                <Send className="w-3 h-3" />
+                Post
+              </button>
+            </div>
+            {(draft.comments ?? []).length > 0 && (
+              <div className="space-y-2">
+                {(draft.comments ?? []).map((c) => (
+                  <div
+                    key={c.id}
+                    className="rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] text-slate-500">
+                      <span className="font-mono font-semibold text-slate-700">
+                        @{c.author}
+                      </span>
+                      <div className="flex items-center gap-2">
+                        <span>
+                          {new Date(c.createdAt).toLocaleDateString('en-US', {
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteComment(c.id)}
+                          className="text-slate-400 hover:text-rose-600"
+                          title="Delete comment"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-slate-800 leading-relaxed">{c.text}</p>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 

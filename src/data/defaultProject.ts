@@ -5,6 +5,7 @@ import {
   Epic,
   HistoricalSprint,
   ProjectState,
+  ReleaseVersion,
   RetroItem,
   RoadmapIdea,
   StoryLabel,
@@ -454,6 +455,30 @@ export const DEFAULT_ROADMAP_IDEAS: RoadmapIdea[] = [
   },
 ];
 
+export const DEFAULT_RELEASE_VERSIONS: ReleaseVersion[] = [
+  {
+    id: 'rel-1',
+    name: 'v1.0',
+    description: 'Core counter service CRUD API, cloud HTTPS deployment, and persistent storage.',
+    status: 'unreleased',
+    releaseDate: '2026-12-10',
+  },
+  {
+    id: 'rel-2',
+    name: 'v1.1',
+    description: 'Automated CI checks, Docker containerization, and linting enforcement.',
+    status: 'unreleased',
+    releaseDate: '2026-12-20',
+  },
+  {
+    id: 'rel-3',
+    name: 'v2.0',
+    description: 'Multi-tenant dashboards, metrics exports, and advanced search capabilities.',
+    status: 'unreleased',
+    releaseDate: '2027-01-15',
+  },
+];
+
 export function createDefaultProjectState(): ProjectState {
   return {
     repoName: DEFAULT_REPO,
@@ -469,6 +494,7 @@ export function createDefaultProjectState(): ProjectState {
     },
     epics: DEFAULT_EPICS.map((e) => ({ ...e })),
     versions: [...DEFAULT_VERSIONS],
+    releaseVersions: DEFAULT_RELEASE_VERSIONS.map((v) => ({ ...v })),
     historicalSprints: DEFAULT_HISTORICAL_SPRINTS.map((s) => ({ ...s })),
     retrospectiveItems: DEFAULT_RETRO_ITEMS.map((item) => ({ ...item })),
     confluenceNotes: DEFAULT_CONFLUENCE_NOTES.map((n) => ({

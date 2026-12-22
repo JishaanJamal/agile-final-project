@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  BarChart3,
   Boxes,
   CheckCircle2,
   ClipboardCheck,
@@ -8,9 +9,11 @@ import {
   Kanban,
   Layers,
   LayoutGrid,
+  ListChecks,
   Menu,
   MessageSquareText,
   Network,
+  Package,
   RefreshCcw,
   SlidersHorizontal,
   Tag,
@@ -23,8 +26,11 @@ import { BurndownView } from './components/BurndownView';
 import { CompleteSprintModal } from './components/CompleteSprintModal';
 import { ConfluenceDashboard } from './components/ConfluenceDashboard';
 import { DevPracticesView } from './components/DevPracticesView';
+import { IssuesNavigatorView } from './components/IssuesNavigatorView';
 import { KanbanBoard } from './components/KanbanBoard';
 import { ProductTriadsView } from './components/ProductTriadsView';
+import { ReleasesView } from './components/ReleasesView';
+import { ReportsView } from './components/ReportsView';
 import { RetrospectiveView } from './components/RetrospectiveView';
 import { RoadmapView } from './components/RoadmapView';
 import { SprintPlanningView } from './components/SprintPlanningView';
@@ -38,6 +44,7 @@ import {
   DEFAULT_CONFLUENCE_NOTES,
   DEFAULT_EPICS,
   DEFAULT_HISTORICAL_SPRINTS,
+  DEFAULT_RELEASE_VERSIONS,
   DEFAULT_RETRO_ITEMS,
   DEFAULT_ROADMAP_IDEAS,
   DEFAULT_VERSIONS,
@@ -53,6 +60,7 @@ import {
   ExportFormat,
   HistoricalSprint,
   ProjectState,
+  ReleaseVersion,
   RetroCategory,
   RetroItem,
   RoadmapIdea,
@@ -126,6 +134,9 @@ function loadInitialProject(): ProjectState {
       roadmapIdeas: Array.isArray(parsed.roadmapIdeas)
         ? parsed.roadmapIdeas
         : DEFAULT_ROADMAP_IDEAS.map((i) => ({ ...i })),
+      releaseVersions: Array.isArray(parsed.releaseVersions)
+        ? parsed.releaseVersions
+        : DEFAULT_RELEASE_VERSIONS.map((v) => ({ ...v })),
       avatarUrl: parsed.avatarUrl || AVATAR_ASSET_PATH,
       exportedProofs: parsed.exportedProofs ?? {},
     };
@@ -163,6 +174,24 @@ const NAV_ITEMS: {
     label: 'Kanban Board',
     subtitle: 'Tasks 1, 2, 4, 5, 6, 7, 8',
     icon: Kanban,
+  },
+  {
+    id: 'issues',
+    label: 'Issues',
+    subtitle: 'JQL Search, Filters & CSV',
+    icon: ListChecks,
+  },
+  {
+    id: 'releases',
+    label: 'Releases',
+    subtitle: 'Versions & Deploy Progress',
+    icon: Package,
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    subtitle: 'CFD, Workload & Time',
+    icon: BarChart3,
   },
   {
     id: 'confluence',
@@ -219,6 +248,9 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   backlog: 'Backlog',
   'sprint-planning': 'Sprint Planning',
   board: 'Kanban Board',
+  issues: 'Issues',
+  releases: 'Releases',
+  reports: 'Reports',
   confluence: 'Confluence Dashboard',
   template: 'Issue Template',
   burndown: 'Burndown Chart',
@@ -1135,6 +1167,64 @@ export default function App() {
                 setSelectedStory(null);
                 setScreenshotMode((v) => !v);
               }}
+            />
+          )}
+
+          {activeView === 'issues' && (
+            <IssuesNavigatorView
+              project={project}
+              onSelectStory={setSelectedStory}
+              onCreateStory={handleCreateStory}
+              onMoveStory={handleMoveStory}
+              onNotify={showToast}
+            />
+          )}
+
+          {activeView === 'releases' && (
+            <ReleasesView
+              project={project}
+              onAddRelease={(release: Omit<ReleaseVersion, 'id'>) => {
+                const newRel: ReleaseVersion = {
+                  ...release,
+                  id: `rel-${Date.now()}`,
+                };
+                setProject((prev) => ({
+                  ...prev,
+                  releaseVersions: [
+                    ...(prev.releaseVersions ?? DEFAULT_RELEASE_VERSIONS),
+                    newRel,
+                  ],
+                  versions: Array.from(
+                    new Set([...(prev.versions ?? DEFAULT_VERSIONS), newRel.name])
+                  ),
+                }));
+                showToast(`Created release ${newRel.name}`);
+              }}
+              onUpdateRelease={(releaseId, updates) =>
+                setProject((prev) => ({
+                  ...prev,
+                  releaseVersions: (
+                    prev.releaseVersions ?? DEFAULT_RELEASE_VERSIONS
+                  ).map((r) => (r.id === releaseId ? { ...r, ...updates } : r)),
+                }))
+              }
+              onDeleteRelease={(releaseId) => {
+                setProject((prev) => ({
+                  ...prev,
+                  releaseVersions: (
+                    prev.releaseVersions ?? DEFAULT_RELEASE_VERSIONS
+                  ).filter((r) => r.id !== releaseId),
+                }));
+                showToast('Removed release version');
+              }}
+              onSelectStory={setSelectedStory}
+            />
+          )}
+
+          {activeView === 'reports' && (
+            <ReportsView
+              project={project}
+              onNavigateView={(view: WorkspaceView) => setActiveView(view)}
             />
           )}
 
