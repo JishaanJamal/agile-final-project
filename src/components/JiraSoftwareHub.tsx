@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import {
+  Activity,
   Archive,
   BarChart3,
   Bell,
@@ -91,6 +92,7 @@ import { KanbanBoard } from './KanbanBoard';
 import { ReleasesView } from './ReleasesView';
 import { ReportsView } from './ReportsView';
 import { DiscoveryMode, RoadmapView } from './RoadmapView';
+import { SprintAnalyticsView } from './SprintAnalyticsView';
 import { SprintPlanningView } from './SprintPlanningView';
 
 export type JiraSectionId =
@@ -103,6 +105,7 @@ export type JiraSectionId =
   | 'calendar'
   | 'reports'
   | 'burndown'
+  | 'analytics'
   | 'issues'
   | 'forms'
   | 'components'
@@ -249,6 +252,7 @@ const SIDEBAR_GROUPS: {
       { id: 'calendar', label: 'Calendar', icon: Calendar },
       { id: 'reports', label: 'Reports', icon: BarChart3 },
       { id: 'burndown', label: 'Burndown & Velocity', icon: TrendingDown },
+      { id: 'analytics', label: 'Sprint Analytics', icon: Activity },
     ],
   },
   {
@@ -353,6 +357,7 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
       'calendar',
       'reports',
       'burndown',
+      'analytics',
       'issues',
       'forms',
       'components',
@@ -375,6 +380,7 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
 
   const handleWorkspaceNavBridge = (view: WorkspaceView) => {
     if (view === 'burndown') setSection('burndown');
+    else if (view === 'analytics') setSection('analytics');
     else if (view === 'board') setSection('board');
     else if (view === 'backlog') setSection('backlog');
     else if (view === 'roadmap') openDiscoveryView('ideas');
@@ -619,6 +625,7 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
                       { label: 'Project Summary', target: 'summary' },
                       { label: 'Agile Reports', target: 'reports' },
                       { label: 'Burndown & Velocity', target: 'burndown' },
+                      { label: 'Sprint Analytics', target: 'analytics' },
                       { label: 'Security Dashboard', target: 'security' },
                     ].map((d) => (
                       <button
@@ -1222,6 +1229,19 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
                   format
                 )
               }
+              screenshotMode={props.screenshotMode}
+              onToggleScreenshotMode={props.onToggleScreenshotMode}
+            />
+          )}
+
+          {section === 'analytics' && (
+            <SprintAnalyticsView
+              project={project}
+              onNavigateView={handleWorkspaceNavBridge}
+              onSelectStory={props.onSelectStory}
+              onAddHistoricalSprint={props.onAddHistoricalSprint}
+              onUpdateHistoricalSprint={props.onUpdateHistoricalSprint}
+              onDeleteHistoricalSprint={props.onDeleteHistoricalSprint}
               screenshotMode={props.screenshotMode}
               onToggleScreenshotMode={props.onToggleScreenshotMode}
             />

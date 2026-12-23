@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   Boxes,
   CheckCircle2,
   ClipboardCheck,
@@ -32,6 +33,7 @@ import { ReleasesView } from './components/ReleasesView';
 import { ReportsView } from './components/ReportsView';
 import { RetrospectiveView } from './components/RetrospectiveView';
 import { RoadmapView } from './components/RoadmapView';
+import { SprintAnalyticsView } from './components/SprintAnalyticsView';
 import { SprintPlanningView } from './components/SprintPlanningView';
 import { StoryDrawer } from './components/StoryDrawer';
 import { SubmissionAuditView } from './components/SubmissionAuditView';
@@ -196,6 +198,12 @@ const NAV_ITEMS: {
     icon: TrendingDown,
   },
   {
+    id: 'analytics',
+    label: 'Sprint Analytics',
+    subtitle: 'Velocity & Cumulative Flow',
+    icon: Activity,
+  },
+  {
     id: 'confluence',
     label: 'Confluence Dashboard',
     subtitle: 'Whiteboard & Sticky Notes',
@@ -257,6 +265,7 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   confluence: 'Confluence Dashboard',
   template: 'Issue Template',
   burndown: 'Burndown Chart',
+  analytics: 'Sprint Analytics',
   retrospective: 'Sprint Retrospective',
   'team-phases': 'Phases of Group Development',
   triads: 'Product Triads',
@@ -1656,6 +1665,19 @@ export default function App() {
                   format
                 )
               }
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
+            />
+          )}
+
+          {activeView === 'analytics' && (
+            <SprintAnalyticsView
+              project={project}
+              onNavigateView={setActiveView}
+              onSelectStory={setSelectedStory}
+              onAddHistoricalSprint={handleAddHistoricalSprint}
+              onUpdateHistoricalSprint={handleUpdateHistoricalSprint}
+              onDeleteHistoricalSprint={handleDeleteHistoricalSprint}
               screenshotMode={screenshotMode}
               onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
             />

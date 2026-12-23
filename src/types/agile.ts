@@ -246,6 +246,7 @@ export type WorkspaceView =
   | 'confluence'
   | 'template'
   | 'burndown'
+  | 'analytics'
   | 'retrospective'
   | 'team-phases'
   | 'triads'
