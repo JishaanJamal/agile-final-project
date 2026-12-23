@@ -50,6 +50,16 @@ import {
   OpportunitySolutionTreeView,
 } from './ProductDiscoveryViews';
 
+export type DiscoveryMode =
+  | 'intake'
+  | 'all-ideas'
+  | 'impact'
+  | 'ideas'
+  | 'tree'
+  | 'matrix'
+  | 'timeline'
+  | 'archive';
+
 interface RoadmapViewProps {
   project: ProjectState;
   onSelectStory: (story: UserStory) => void;
@@ -64,6 +74,9 @@ interface RoadmapViewProps {
   onAddDiscoveryComment?: (text: string) => void;
   onDeleteDiscoveryComment?: (commentId: string) => void;
   onNotify?: (msg: string) => void;
+  controlledMode?: DiscoveryMode;
+  onModeChange?: (mode: DiscoveryMode) => void;
+  hideInternalTabs?: boolean;
 }
 
 const EPIC_COLORS: EpicColor[] = ['blue', 'emerald', 'violet', 'amber', 'slate'];
@@ -156,18 +169,17 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   onAddDiscoveryComment,
   onDeleteDiscoveryComment,
   onNotify,
+  controlledMode,
+  onModeChange,
+  hideInternalTabs = false,
 }) => {
   // Full Jira Product Discovery view suite
-  const [mode, setMode] = useState<
-    | 'intake'
-    | 'all-ideas'
-    | 'impact'
-    | 'ideas'
-    | 'tree'
-    | 'matrix'
-    | 'timeline'
-    | 'archive'
-  >('ideas');
+  const [internalMode, setInternalMode] = useState<DiscoveryMode>('ideas');
+  const mode = controlledMode ?? internalMode;
+  const setMode = (next: DiscoveryMode) => {
+    setInternalMode(next);
+    onModeChange?.(next);
+  };
   const [aboutOpen, setAboutOpen] = useState(false);
   const [commentsOpen, setCommentsOpen] = useState(false);
   const [commentDraft, setCommentDraft] = useState('');
@@ -444,6 +456,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
         )}
 
         {/* 8-View Product Discovery Bar matching screenshot */}
+        {!hideInternalTabs && (
         <div className="flex items-center justify-between gap-2 overflow-x-auto border-b border-slate-200">
           <div className="flex items-center gap-1">
             {(
@@ -557,6 +570,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
             </button>
           </div>
         </div>
+        )}
 
         {/* Discovery Views */}
         {mode === 'intake' && (

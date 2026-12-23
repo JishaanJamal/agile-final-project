@@ -1078,6 +1078,44 @@ export default function App() {
               }}
               onSelectStory={setSelectedStory}
               onCreateStory={handleCreateStory}
+              onQuickCreateStory={(payload) => {
+                setProject((prev) => {
+                  const nextNum =
+                    prev.stories.reduce(
+                      (max, s) => Math.max(max, s.number),
+                      0
+                    ) + 1;
+                  const newStory: UserStory = {
+                    id: `story-${Date.now()}`,
+                    number: nextNum,
+                    title: payload.title,
+                    column: 'product-backlog',
+                    labels: [payload.label],
+                    estimate: 3,
+                    sprint: null,
+                    assignee: prev.githubUsername,
+                    role: 'team stakeholder',
+                    need: payload.title,
+                    benefit:
+                      payload.description ||
+                      'captured via Jira Software intake form',
+                    acceptanceCriteria: [
+                      {
+                        given: 'the requested item is prioritized in backlog',
+                        when: 'the engineering team implements the solution',
+                        then: 'the stakeholder request is verified and resolved',
+                      },
+                    ],
+                    issueType: payload.issueType,
+                    priority: payload.priority,
+                  };
+                  return {
+                    ...prev,
+                    stories: [newStory, ...prev.stories],
+                  };
+                });
+                showToast(`Created backlog issue "${payload.title}"`);
+              }}
               onMoveStory={handleMoveStory}
               onExportScreenshot={handleExportTaskScreenshot}
               onOpenSettings={() => setSettingsOpen(true)}
