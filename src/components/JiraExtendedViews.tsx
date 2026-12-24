@@ -19,6 +19,7 @@ import {
   Trash2,
   UserPlus,
   Users,
+  Webhook,
   Workflow,
   Zap,
 } from 'lucide-react';
@@ -45,6 +46,7 @@ import {
   PriorityIcon,
   getIssueKey,
 } from './IssueMetaIcons';
+import { JiraWebhookSimulator } from './JiraWebhookSimulator';
 
 /* ----------------------------- 1. LIST VIEW ----------------------------- */
 export const JiraListView: React.FC<{
@@ -946,6 +948,7 @@ export const JiraAutomationView: React.FC<{
     }
   });
   const [creating, setCreating] = useState(false);
+  const [autoTab, setAutoTab] = useState<'rules' | 'webhooks'>('rules');
   const [name, setName] = useState('');
   const [trigger, setTrigger] = useState('Issue created');
   const [action, setAction] = useState('Assign to project lead');
@@ -990,21 +993,54 @@ export const JiraAutomationView: React.FC<{
               Automation
             </h1>
             <p className="text-xs text-slate-500">
-              No-code WHEN / IF / THEN workflow rules for your project.
+              No-code WHEN / IF / THEN workflow rules and simulated webhook triggers.
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => setCreating((v) => !v)}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#0052CC] hover:bg-[#0747A6] text-white text-xs font-semibold"
-        >
-          <Plus className="w-3.5 h-3.5" />
-          Create rule
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex rounded-md border border-slate-200 bg-white p-0.5 text-xs">
+            <button
+              type="button"
+              onClick={() => setAutoTab('rules')}
+              className={`px-2.5 py-1 rounded font-semibold transition-colors ${
+                autoTab === 'rules'
+                  ? 'bg-slate-900 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Rules ({rules.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAutoTab('webhooks')}
+              className={`inline-flex items-center gap-1 px-2.5 py-1 rounded font-semibold transition-colors ${
+                autoTab === 'webhooks'
+                  ? 'bg-indigo-600 text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <Webhook className="w-3.5 h-3.5" />
+              Webhooks &amp; Notify
+            </button>
+          </div>
+          {autoTab === 'rules' && (
+            <button
+              type="button"
+              onClick={() => setCreating((v) => !v)}
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-[#0052CC] hover:bg-[#0747A6] text-white text-xs font-semibold"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              Create rule
+            </button>
+          )}
+        </div>
       </div>
 
-      {creating && (
+      {autoTab === 'webhooks' && project && (
+        <JiraWebhookSimulator project={project} onNotify={onNotify} />
+      )}
+
+      {autoTab === 'rules' && creating && (
         <form
           onSubmit={handleAdd}
           className="rounded-lg border border-blue-200 bg-blue-50/40 p-4 grid grid-cols-1 md:grid-cols-4 gap-3 items-end"
@@ -1070,6 +1106,7 @@ export const JiraAutomationView: React.FC<{
         </form>
       )}
 
+      {autoTab === 'rules' && (
       <div className="space-y-2.5">
         {rules.map((rule) => (
           <div
@@ -1152,8 +1189,9 @@ export const JiraAutomationView: React.FC<{
           </div>
         ))}
       </div>
+      )}
 
-      {lastRunSummary && (
+      {autoTab === 'rules' && lastRunSummary && (
         <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900 flex items-center gap-2">
           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
           <span>{lastRunSummary}</span>

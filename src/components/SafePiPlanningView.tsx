@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardList,
   Compass,
+  Grid3x3,
   Image as ImageIcon,
   Kanban,
   Layers,
@@ -19,11 +20,22 @@ import {
 } from 'lucide-react';
 import { ProjectState } from '../types/agile';
 import {
+  appendAuditEvent,
+  safeJsonParse,
+  sanitizePlainText,
+} from '../utils/security';
+import {
   SafePiObjectivesView,
   SafePortfolioKanbanView,
   SafeProgramBoardView,
   SafeWsjfPrioritizerView,
 } from './SafeEnterpriseModules';
+import {
+  RoamCategory,
+  SafeRiskItem,
+  SafeRiskMatrix,
+  getRiskScoreMeta,
+} from './SafeRiskMatrix';
 
 type SafeTab =
   | 'all'
@@ -32,20 +44,12 @@ type SafeTab =
   | 'event'
   | 'post-end'
   | 'roam-vote'
+  | 'risk-matrix'
   | 'program-board'
   | 'objectives'
   | 'wsjf'
   | 'portfolio'
   | 'poster';
-
-type RoamCategory = 'R' | 'O' | 'A' | 'M';
-
-interface SafeRiskItem {
-  id: string;
-  title: string;
-  category: RoamCategory;
-  owner: string;
-}
 
 interface SafePersistedState {
   prePiChecks: Record<string, boolean>;
@@ -70,24 +74,32 @@ const DEFAULT_SAFE_STATE: SafePersistedState = {
       title: 'External API rate limits during peak counter load',
       category: 'M',
       owner: 'System Architect',
+      likelihood: 4,
+      impact: 4,
     },
     {
       id: 'risk-2',
       title: 'Shared QA staging environment contention in Iteration 2',
       category: 'O',
       owner: 'Scrum Master',
+      likelihood: 4,
+      impact: 3,
     },
     {
       id: 'risk-3',
       title: 'Legacy schema migration script already verified',
       category: 'R',
       owner: 'Backend Lead',
+      likelihood: 2,
+      impact: 3,
     },
     {
       id: 'risk-4',
       title: 'Low-priority browser IE fallback omitted from PI scope',
       category: 'A',
       owner: 'Business Owner',
+      likelihood: 1,
+      impact: 2,
     },
   ],
   votes: { 1: 0, 2: 0, 3: 2, 4: 5, 5: 3 },
@@ -95,15 +107,27 @@ const DEFAULT_SAFE_STATE: SafePersistedState = {
 
 function loadSafeState(): SafePersistedState {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_SAFE_STATE;
-    const parsed = JSON.parse(raw) as SafePersistedState;
+    const parsed = safeJsonParse<Partial<SafePersistedState> | null>(
+      localStorage.getItem(STORAGE_KEY),
+      null
+    );
     if (!parsed || typeof parsed !== 'object') return DEFAULT_SAFE_STATE;
+    const defaultScores: Record<string, { likelihood: number; impact: number }> = {
+      'risk-1': { likelihood: 4, impact: 4 },
+      'risk-2': { likelihood: 4, impact: 3 },
+      'risk-3': { likelihood: 2, impact: 3 },
+      'risk-4': { likelihood: 1, impact: 2 },
+    };
+    const risks = Array.isArray(parsed.risks)
+      ? parsed.risks.map((r) => ({
+          ...r,
+          likelihood: r.likelihood ?? defaultScores[r.id]?.likelihood ?? 3,
+          impact: r.impact ?? defaultScores[r.id]?.impact ?? 3,
+        }))
+      : DEFAULT_SAFE_STATE.risks;
     return {
       prePiChecks: parsed.prePiChecks ?? DEFAULT_SAFE_STATE.prePiChecks,
-      risks: Array.isArray(parsed.risks)
-        ? parsed.risks
-        : DEFAULT_SAFE_STATE.risks,
+      risks,
       votes: parsed.votes ?? DEFAULT_SAFE_STATE.votes,
     };
   } catch {
@@ -514,6 +538,8 @@ export const SafePiPlanningView: React.FC<SafePiPlanningViewProps> = ({
   const [newRiskTitle, setNewRiskTitle] = useState('');
   const [newRiskCategory, setNewRiskCategory] = useState<RoamCategory>('O');
   const [newRiskOwner, setNewRiskOwner] = useState(project.displayName);
+  const [newRiskLikelihood, setNewRiskLikelihood] = useState(3);
+  const [newRiskImpact, setNewRiskImpact] = useState(3);
 
   useEffect(() => {
     try {
@@ -568,27 +594,65 @@ export const SafePiPlanningView: React.FC<SafePiPlanningViewProps> = ({
 
   const addRisk = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newRiskTitle.trim()) return;
+    const cleanTitle = sanitizePlainText(newRiskTitle.trim(), 140);
+    if (!cleanTitle) return;
+    const owner = sanitizePlainText(newRiskOwner.trim(), 80) || project.displayName;
     setSafeState((prev) => ({
       ...prev,
       risks: [
         {
           id: `risk-${Date.now()}`,
-          title: newRiskTitle.trim(),
+          title: cleanTitle,
           category: newRiskCategory,
-          owner: newRiskOwner.trim() || project.displayName,
+          owner,
+          likelihood: newRiskLikelihood,
+          impact: newRiskImpact,
         },
         ...prev.risks,
       ],
     }));
+    appendAuditEvent({
+      category: 'safe',
+      action: 'safe_risk_added',
+      actor: project.displayName,
+      detail: `Added risk "${cleanTitle}" (${newRiskCategory}, L${newRiskLikelihood}×I${newRiskImpact}).`,
+    });
     setNewRiskTitle('');
   };
 
-  const updateRiskCategory = (id: string, category: RoamCategory) => {
+  const addRiskAtScore = (risk: Omit<SafeRiskItem, 'id'>) => {
     setSafeState((prev) => ({
       ...prev,
-      risks: prev.risks.map((r) => (r.id === id ? { ...r, category } : r)),
+      risks: [
+        {
+          ...risk,
+          id: `risk-${Date.now()}`,
+          title: sanitizePlainText(risk.title.trim(), 140),
+          owner: sanitizePlainText(risk.owner.trim(), 80) || project.displayName,
+        },
+        ...prev.risks,
+      ],
     }));
+    appendAuditEvent({
+      category: 'safe',
+      action: 'safe_risk_plotted',
+      actor: project.displayName,
+      detail: `Plotted risk "${risk.title}" at L${risk.likelihood ?? 3}×I${risk.impact ?? 3}.`,
+    });
+  };
+
+  const updateRisk = (
+    id: string,
+    updates: Partial<Omit<SafeRiskItem, 'id'>>
+  ) => {
+    setSafeState((prev) => ({
+      ...prev,
+      risks: prev.risks.map((r) => (r.id === id ? { ...r, ...updates } : r)),
+    }));
+  };
+
+  const updateRiskCategory = (id: string, category: RoamCategory) => {
+    updateRisk(id, { category });
   };
 
   const deleteRisk = (id: string) => {
@@ -664,6 +728,7 @@ export const SafePiPlanningView: React.FC<SafePiPlanningViewProps> = ({
                 { id: 'event', label: '2-Day Event & Outputs', icon: Users },
                 { id: 'post-end', label: 'Post-PI & I&A', icon: Target },
                 { id: 'roam-vote', label: `ROAM & Vote (${voteStats.avg})`, icon: ShieldAlert },
+                { id: 'risk-matrix', label: 'Risk Matrix', icon: Grid3x3 },
                 { id: 'program-board', label: 'Program Board', icon: LayoutGrid },
                 { id: 'objectives', label: 'PI Objectives', icon: Award },
                 { id: 'wsjf', label: 'WSJF', icon: Calculator },
@@ -1087,6 +1152,32 @@ export const SafePiPlanningView: React.FC<SafePiPlanningViewProps> = ({
                   placeholder="Owner"
                   className="w-28 px-2 py-1 text-xs border border-slate-300 rounded-md"
                 />
+                <select
+                  value={newRiskLikelihood}
+                  onChange={(e) => setNewRiskLikelihood(Number(e.target.value))}
+                  aria-label="Risk likelihood"
+                  title="Likelihood (1-5)"
+                  className="px-1.5 py-1 text-xs border border-slate-300 rounded-md bg-white font-mono"
+                >
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      L{n}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={newRiskImpact}
+                  onChange={(e) => setNewRiskImpact(Number(e.target.value))}
+                  aria-label="Risk impact"
+                  title="Impact (1-5)"
+                  className="px-1.5 py-1 text-xs border border-slate-300 rounded-md bg-white font-mono"
+                >
+                  {[1, 2, 3, 4, 5].map((n) => (
+                    <option key={n} value={n}>
+                      I{n}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="submit"
                   className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800"
@@ -1097,42 +1188,53 @@ export const SafePiPlanningView: React.FC<SafePiPlanningViewProps> = ({
               </form>
 
               <div className="space-y-1.5 max-h-40 overflow-y-auto">
-                {safeState.risks.map((r) => (
-                  <div
-                    key={r.id}
-                    className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border border-slate-200 bg-slate-50 text-[11px]"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="font-semibold text-slate-900 truncate">
-                        {r.title}
+                {safeState.risks.map((r) => {
+                  const l = r.likelihood ?? 3;
+                  const imp = r.impact ?? 3;
+                  const score = l * imp;
+                  const scoreMeta = getRiskScoreMeta(score);
+                  return (
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded border border-slate-200 bg-slate-50 text-[11px]"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="font-semibold text-slate-900 truncate">
+                          {r.title}
+                        </div>
+                        <div className="text-[10px] text-slate-500 flex items-center gap-1.5">
+                          <span>Owner: {r.owner}</span>
+                          <span
+                            className={`px-1 rounded font-mono text-[9.5px] font-bold ${scoreMeta.badge}`}
+                          >
+                            L{l}×I{imp}={score}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-[10px] text-slate-500">
-                        Owner: {r.owner}
-                      </div>
+                      <select
+                        value={r.category}
+                        onChange={(e) =>
+                          updateRiskCategory(r.id, e.target.value as RoamCategory)
+                        }
+                        aria-label={`Category for ${r.title}`}
+                        className="px-1.5 py-0.5 text-[10.5px] font-bold rounded border border-slate-300 bg-white"
+                      >
+                        <option value="R">R</option>
+                        <option value="O">O</option>
+                        <option value="A">A</option>
+                        <option value="M">M</option>
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => deleteRisk(r.id)}
+                        aria-label={`Delete ${r.title}`}
+                        className="text-slate-400 hover:text-rose-600"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
                     </div>
-                    <select
-                      value={r.category}
-                      onChange={(e) =>
-                        updateRiskCategory(r.id, e.target.value as RoamCategory)
-                      }
-                      aria-label={`Category for ${r.title}`}
-                      className="px-1.5 py-0.5 text-[10.5px] font-bold rounded border border-slate-300 bg-white"
-                    >
-                      <option value="R">R</option>
-                      <option value="O">O</option>
-                      <option value="A">A</option>
-                      <option value="M">M</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => deleteRisk(r.id)}
-                      aria-label={`Delete ${r.title}`}
-                      className="text-slate-400 hover:text-rose-600"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
 
@@ -1225,6 +1327,17 @@ export const SafePiPlanningView: React.FC<SafePiPlanningViewProps> = ({
               </div>
             </div>
           </section>
+        )}
+
+        {/* Qualitative Risk Assessment Matrix (shown in All Sections, ROAM & Vote, and dedicated Risk Matrix tab) */}
+        {(showRoamVote || activeTab === 'risk-matrix') && (
+          <SafeRiskMatrix
+            risks={safeState.risks}
+            onUpdateRisk={updateRisk}
+            onAddRiskAtScore={addRiskAtScore}
+            onDeleteRisk={deleteRisk}
+            defaultOwner={project.displayName}
+          />
         )}
 
         {/* SAFe 6.0 Enterprise Modules */}

@@ -265,6 +265,7 @@ export type WorkspaceView =
   | 'dev-practices'
   | 'safe'
   | 'audit'
+  | 'compliance'
   | 'admin-docs';
 
 export interface ExportedProof {

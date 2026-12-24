@@ -20,6 +20,7 @@ import {
   PanelLeftOpen,
   Printer,
   RefreshCcw,
+  Scale,
   Search,
   SlidersHorizontal,
   Sun,
@@ -40,6 +41,7 @@ import { IssuesNavigatorView } from './components/IssuesNavigatorView';
 import { AutomationRule } from './components/JiraExtendedViews';
 import { JiraSectionId, JiraSoftwareHub } from './components/JiraSoftwareHub';
 import { KanbanBoard } from './components/KanbanBoard';
+import { PrivacyComplianceView } from './components/PrivacyComplianceView';
 import { ProductRolesView } from './components/ProductRolesView';
 import { ProductTriadsView } from './components/ProductTriadsView';
 import { ReleasesView } from './components/ReleasesView';
@@ -310,6 +312,13 @@ const NAV_ITEMS: {
     icon: ClipboardCheck,
   },
   {
+    id: 'compliance',
+    label: 'Privacy & Acts',
+    subtitle: 'DPDP, GDPR, CCPA, ISO & SOC 2',
+    group: 'Quality & Submission',
+    icon: Scale,
+  },
+  {
     id: 'admin-docs',
     label: 'Admin Docs (.md)',
     subtitle: 'Admin Only · Jamal Ahmed',
@@ -345,6 +354,7 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   'dev-practices': 'Effective Software Development',
   safe: 'SAFe PI Planning',
   audit: 'Submission Audit',
+  compliance: 'Privacy & Security Acts',
   'admin-docs': 'Admin Docs (.md) Vault',
 };
 
@@ -2189,6 +2199,10 @@ export default function App() {
               onExportTaskScreenshot={handleExportTaskScreenshot}
               onExportAllScreenshots={handleExportAllScreenshots}
             />
+          )}
+
+          {activeView === 'compliance' && (
+            <PrivacyComplianceView project={project} onNotify={showToast} />
           )}
 
           {activeView === 'admin-docs' && (
