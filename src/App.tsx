@@ -77,6 +77,7 @@ import {
   Epic,
   ExportFormat,
   HistoricalSprint,
+  LabelDefinition,
   ProjectState,
   ReleaseVersion,
   RetroCategory,
@@ -401,6 +402,11 @@ export default function App() {
     window.setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3200);
+  };
+
+  const handleUpdateCustomLabels = (customLabels: LabelDefinition[]) => {
+    setProject((prev) => ({ ...prev, customLabels }));
+    showToast('Updated tag labels & colors');
   };
 
   const handleUpdateStoryInline = (
@@ -1756,6 +1762,7 @@ export default function App() {
               onBulkUpdateStories={handleBulkUpdateStories}
               onBulkDeleteStories={handleBulkDeleteStories}
               onExecuteAutomationRule={handleExecuteAutomationRule}
+              onUpdateCustomLabels={handleUpdateCustomLabels}
             />
           )}
 
@@ -1895,6 +1902,7 @@ export default function App() {
               onAssignAllToUser={handleAssignAllToUser}
               onAssignAllToSprint={handleAssignAllToSprint}
               onUpdateWipLimit={handleUpdateWipLimit}
+              onUpdateCustomLabels={handleUpdateCustomLabels}
               screenshotMode={screenshotMode}
               onToggleScreenshotMode={() => {
                 setSelectedStory(null);

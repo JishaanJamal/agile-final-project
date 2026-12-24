@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Clock, Flag, MessageSquare, Plus, Send, Trash2, X } from 'lucide-react';
 import {
-  AVAILABLE_LABELS,
+  getProjectLabels,
   DEFAULT_EPICS,
   DEFAULT_VERSIONS,
   FIBONACCI_ESTIMATES,
@@ -498,7 +498,7 @@ export const StoryDrawer: React.FC<StoryDrawerProps> = ({
               Labels
             </span>
             <div className="flex flex-wrap gap-2">
-              {AVAILABLE_LABELS.map((lbl) => {
+              {getProjectLabels(project).map((lbl) => {
                 const selected = draft.labels.includes(lbl.id);
                 return (
                   <button
@@ -507,9 +507,17 @@ export const StoryDrawer: React.FC<StoryDrawerProps> = ({
                     onClick={() => toggleLabel(lbl.id)}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors ${
                       selected
-                        ? 'bg-slate-900 text-white border-slate-900'
+                        ? 'text-white'
                         : 'bg-white text-slate-700 border-slate-200 hover:border-slate-300'
                     }`}
+                    style={
+                      selected
+                        ? {
+                            backgroundColor: lbl.swatch,
+                            borderColor: lbl.swatch,
+                          }
+                        : undefined
+                    }
                   >
                     <span
                       className="w-2 h-2 rounded-[2px]"

@@ -8,12 +8,12 @@ import {
   IncidentRecord,
   IssueComment,
   JiraComponent,
+  LabelDefinition,
   ProjectState,
   ReleaseVersion,
   RetroItem,
   RoadmapIdea,
   SecurityCheckItem,
-  StoryLabel,
 } from '../types/agile';
 
 export const AVATAR_ASSET_PATH =
@@ -49,14 +49,7 @@ export const KANBAN_COLUMNS: ColumnMeta[] = [
 
 export const FIBONACCI_ESTIMATES = [1, 2, 3, 5, 8, 13] as const;
 
-export const AVAILABLE_LABELS: {
-  id: StoryLabel;
-  label: string;
-  swatch: string;
-  text: string;
-  bg: string;
-  border: string;
-}[] = [
+export const AVAILABLE_LABELS: LabelDefinition[] = [
   {
     id: 'enhancement',
     label: 'enhancement',
@@ -98,6 +91,109 @@ export const AVAILABLE_LABELS: {
     border: '#FECACA',
   },
 ];
+
+export const BUILTIN_LABEL_IDS = AVAILABLE_LABELS.map((l) => l.id);
+
+export const LABEL_COLOR_PRESETS = [
+  '#1D4ED8', // Blue
+  '#0F766E', // Teal
+  '#047857', // Emerald
+  '#B45309', // Amber
+  '#EA580C', // Orange
+  '#B91C1C', // Rose/Red
+  '#BE185D', // Pink
+  '#7C3AED', // Violet
+  '#0891B2', // Cyan
+  '#475569', // Slate
+] as const;
+
+function hexToRgb(hex: string): { r: number; g: number; b: number } | null {
+  const clean = hex.trim().replace(/^#/, '');
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return null;
+  return {
+    r: parseInt(clean.slice(0, 2), 16),
+    g: parseInt(clean.slice(2, 4), 16),
+    b: parseInt(clean.slice(4, 6), 16),
+  };
+}
+
+function rgbToHex(r: number, g: number, b: number): string {
+  const toHex = (n: number) =>
+    Math.max(0, Math.min(255, Math.round(n)))
+      .toString(16)
+      .padStart(2, '0');
+  return `#${toHex(r)}${toHex(g)}${toHex(b)}`.toUpperCase();
+}
+
+function mixRgb(
+  base: { r: number; g: number; b: number },
+  target: { r: number; g: number; b: number },
+  weight: number
+) {
+  return rgbToHex(
+    base.r * (1 - weight) + target.r * weight,
+    base.g * (1 - weight) + target.g * weight,
+    base.b * (1 - weight) + target.b * weight
+  );
+}
+
+/**
+ * Generates accessible swatch, text, background tint, and border hex colors
+ * from any user-selected hex color.
+ */
+export function deriveLabelColors(swatchHex: string): {
+  swatch: string;
+  text: string;
+  bg: string;
+  border: string;
+} {
+  const rgb = hexToRgb(swatchHex);
+  if (!rgb) {
+    return {
+      swatch: '#475569',
+      text: '#334155',
+      bg: '#F8FAFC',
+      border: '#CBD5E1',
+    };
+  }
+  const normalized = rgbToHex(rgb.r, rgb.g, rgb.b);
+  return {
+    swatch: normalized,
+    text: mixRgb(rgb, { r: 15, g: 23, b: 42 }, 0.35),
+    bg: mixRgb(rgb, { r: 255, g: 255, b: 255 }, 0.9),
+    border: mixRgb(rgb, { r: 255, g: 255, b: 255 }, 0.65),
+  };
+}
+
+export function getProjectLabels(
+  project?: Pick<ProjectState, 'customLabels'>
+): LabelDefinition[] {
+  if (
+    project?.customLabels &&
+    Array.isArray(project.customLabels) &&
+    project.customLabels.length > 0
+  ) {
+    return project.customLabels;
+  }
+  return AVAILABLE_LABELS;
+}
+
+export function getLabelStyle(
+  labelId: string,
+  project?: Pick<ProjectState, 'customLabels'>
+): LabelDefinition {
+  const list = getProjectLabels(project);
+  const found = list.find((l) => l.id === labelId);
+  if (found) return found;
+  return {
+    id: labelId,
+    label: labelId,
+    swatch: '#64748B',
+    text: '#334155',
+    bg: '#F8FAFC',
+    border: '#CBD5E1',
+  };
+}
 
 export const DEFAULT_USER_STORY_TEMPLATE = `---
 name: User Story

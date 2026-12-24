@@ -9,7 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import {
-  AVAILABLE_LABELS,
+  getProjectLabels,
   DEFAULT_EPICS,
   DEFAULT_VERSIONS,
 } from '../data/defaultProject';
@@ -383,7 +383,7 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
             className="px-2.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-md focus:outline-none focus:border-blue-600"
           >
             <option value="all">Label: All</option>
-            {AVAILABLE_LABELS.map((l) => (
+            {getProjectLabels(project).map((l) => (
               <option key={l.id} value={l.id}>
                 Label: {l.label}
               </option>

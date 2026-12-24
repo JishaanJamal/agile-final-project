@@ -55,6 +55,7 @@ import {
   IncidentStatus,
   IssueType,
   JiraComponent,
+  LabelDefinition,
   ProjectState,
   ReleaseVersion,
   RoadmapIdea,
@@ -157,6 +158,7 @@ interface JiraSoftwareHubProps {
   onAssignAllToUser: () => void;
   onAssignAllToSprint: () => void;
   onUpdateWipLimit: (columnId: ColumnId, limit: number | null) => void;
+  onUpdateCustomLabels?: (labels: LabelDefinition[]) => void;
   onCreateEpic: (epic: Omit<Epic, 'id'>) => void;
   onDeleteEpic: (epicId: string) => void;
   onAddIdea: (idea: Omit<RoadmapIdea, 'id'>) => void;
@@ -1203,6 +1205,7 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
               onAssignAllToUser={props.onAssignAllToUser}
               onAssignAllToSprint={props.onAssignAllToSprint}
               onUpdateWipLimit={props.onUpdateWipLimit}
+              onUpdateCustomLabels={props.onUpdateCustomLabels}
               screenshotMode={props.screenshotMode}
               onToggleScreenshotMode={props.onToggleScreenshotMode}
             />

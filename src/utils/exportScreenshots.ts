@@ -1,4 +1,4 @@
-import { AVAILABLE_LABELS, KANBAN_COLUMNS } from '../data/defaultProject';
+import { KANBAN_COLUMNS, getLabelStyle } from '../data/defaultProject';
 import { ExportFormat, ProjectState, TaskLens, UserStory } from '../types/agile';
 import { computeBurndownSeries } from './rubricAudit';
 
@@ -581,7 +581,7 @@ function drawStoryCard(
     ctx.fillText('Missing label', lblX, labelBoxY + 13);
   } else {
     story.labels.forEach((lbl) => {
-      const def = AVAILABLE_LABELS.find((l) => l.id === lbl);
+      const def = getLabelStyle(lbl, project);
       ctx.font = '600 11px "Plus Jakarta Sans", sans-serif';
       const textW = ctx.measureText(lbl).width;
       const chipW = textW + 22;

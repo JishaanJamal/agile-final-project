@@ -5,12 +5,23 @@ export type ColumnId =
   | 'review-qa'
   | 'done';
 
-export type StoryLabel =
+export type BuiltinStoryLabel =
   | 'enhancement'
   | 'technical debt'
   | 'new feature'
   | 'documentation'
   | 'bug';
+
+export type StoryLabel = BuiltinStoryLabel | (string & {});
+
+export interface LabelDefinition {
+  id: string;
+  label: string;
+  swatch: string;
+  text: string;
+  bg: string;
+  border: string;
+}
 
 export interface GherkinCriterion {
   given: string;
@@ -280,6 +291,7 @@ export interface ProjectState {
   teamPhase?: TeamPhaseId;
   teamPhaseNotes?: Partial<Record<TeamPhaseId, string>>;
   wipLimits?: Partial<Record<ColumnId, number | null>>;
+  customLabels?: LabelDefinition[];
   sprintPlanningNotes?: Partial<Record<SprintPlanStageId, string>>;
   sprintPlanningChecks?: Record<string, boolean>;
   roadmapIdeas?: RoadmapIdea[];
