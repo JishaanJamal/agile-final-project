@@ -1,31 +1,43 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Boxes,
   CheckCircle2,
+  ChevronDown,
+  ChevronRight,
   ClipboardCheck,
   Compass,
   FileCode2,
   Kanban,
   Layers,
   LayoutGrid,
+  Lock,
   Menu,
   MessageSquareText,
+  Moon,
   Network,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Printer,
   RefreshCcw,
+  Search,
   SlidersHorizontal,
+  Sun,
   Tag,
   TrendingDown,
   Users,
   X,
 } from 'lucide-react';
+import { AdminDocsVaultView } from './components/AdminDocsVaultView';
 import { BacklogView } from './components/BacklogView';
 import { BurndownView } from './components/BurndownView';
+import { CommandPalette } from './components/CommandPalette';
 import { CompleteSprintModal } from './components/CompleteSprintModal';
 import { ConfluenceDashboard } from './components/ConfluenceDashboard';
 import { DevPracticesView } from './components/DevPracticesView';
 import { IssuesNavigatorView } from './components/IssuesNavigatorView';
-import { JiraSoftwareHub } from './components/JiraSoftwareHub';
+import { AutomationRule } from './components/JiraExtendedViews';
+import { JiraSectionId, JiraSoftwareHub } from './components/JiraSoftwareHub';
 import { KanbanBoard } from './components/KanbanBoard';
 import { ProductRolesView } from './components/ProductRolesView';
 import { ProductTriadsView } from './components/ProductTriadsView';
@@ -80,6 +92,12 @@ import {
   exportBurndownScreenshot,
   exportKanbanBoardScreenshot,
 } from './utils/exportScreenshots';
+import {
+  downloadProjectJson,
+  downloadStoriesCsv,
+  parseProjectJsonBackup,
+  printFullProjectReport,
+} from './utils/projectExport';
 import { auditProjectRubric } from './utils/rubricAudit';
 
 const STORAGE_KEY = 'agile-kanban-submission-studio-v1';
@@ -171,87 +189,115 @@ const NAV_ITEMS: {
   id: WorkspaceView;
   label: string;
   subtitle: string;
+  group: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
   {
     id: 'jira',
     label: 'Jira Software',
     subtitle: 'Full Suite · Plans, Ops & Discovery',
+    group: 'Workspace & Delivery',
     icon: Layers,
   },
   {
     id: 'board',
     label: 'Kanban Board',
     subtitle: 'Tasks 1, 2, 4, 5, 6, 7, 8',
+    group: 'Workspace & Delivery',
     icon: Kanban,
   },
   {
     id: 'template',
     label: 'Issue Template',
     subtitle: 'Task 3 · user-story.md',
+    group: 'Workspace & Delivery',
     icon: FileCode2,
   },
   {
     id: 'burndown',
     label: 'Burndown Chart',
     subtitle: 'Task 9 · Sprint Progress',
+    group: 'Workspace & Delivery',
     icon: TrendingDown,
   },
   {
     id: 'analytics',
     label: 'Sprint Analytics',
-    subtitle: 'Velocity & Cumulative Flow',
+    subtitle: 'Velocity, CFD & Replay',
+    group: 'Workspace & Delivery',
     icon: Activity,
   },
   {
     id: 'confluence',
     label: 'Confluence Dashboard',
     subtitle: 'Whiteboard & Sticky Notes',
+    group: 'Agile Ceremonies',
     icon: LayoutGrid,
   },
   {
     id: 'sprint-planning',
     label: 'Sprint Planning',
     subtitle: 'Inputs, Loop & Outputs',
+    group: 'Agile Ceremonies',
     icon: RefreshCcw,
   },
   {
     id: 'retrospective',
     label: 'Sprint Retrospective',
     subtitle: 'Start, Stop, Continue',
+    group: 'Agile Ceremonies',
     icon: MessageSquareText,
   },
   {
     id: 'team-phases',
     label: 'Team Phases',
     subtitle: 'Group Development Cycle',
+    group: 'Agile Ceremonies',
     icon: Users,
   },
   {
     id: 'triads',
     label: 'Product Triads',
     subtitle: 'Make, Sell & Operate',
+    group: 'Product & Strategy',
     icon: Network,
   },
   {
     id: 'product-roles',
     label: 'PM vs PO & History',
     subtitle: 'Roles & 1931–2001 Timeline',
+    group: 'Product & Strategy',
     icon: Compass,
   },
   {
     id: 'dev-practices',
     label: 'Dev Practices',
     subtitle: 'Agile, DevOps, CI/CD & Microservices',
+    group: 'Product & Strategy',
     icon: Boxes,
   },
   {
     id: 'audit',
     label: 'Submission Audit',
     subtitle: 'All 9 Tasks · 20 pts',
+    group: 'Quality & Submission',
     icon: ClipboardCheck,
   },
+  {
+    id: 'admin-docs',
+    label: 'Admin Docs (.md)',
+    subtitle: 'Admin Only · Jamal Ahmed',
+    group: 'Quality & Submission',
+    icon: Lock,
+  },
 ];
+
+const NAV_GROUPS = [
+  'Workspace & Delivery',
+  'Agile Ceremonies',
+  'Product & Strategy',
+  'Quality & Submission',
+] as const;
 
 const VIEW_LABELS: Record<WorkspaceView, string> = {
   jira: 'Jira Software',
@@ -272,6 +318,7 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   'product-roles': 'PM vs PO & History',
   'dev-practices': 'Effective Software Development',
   audit: 'Submission Audit',
+  'admin-docs': 'Admin Docs (.md) Vault',
 };
 
 export default function App() {
@@ -284,6 +331,60 @@ export default function App() {
   const [screenshotMode, setScreenshotMode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [jiraSectionRequest, setJiraSectionRequest] = useState<{
+    section: JiraSectionId;
+    nonce: number;
+  } | null>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('agile-sidebar-collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [collapsedNavGroups, setCollapsedNavGroups] = useState<
+    Record<string, boolean>
+  >({});
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('agile-theme-dark') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const importInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      localStorage.setItem('agile-theme-dark', darkMode ? '1' : '0');
+    } catch {
+      // ignore
+    }
+  }, [darkMode]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        'agile-sidebar-collapsed',
+        sidebarCollapsed ? '1' : '0'
+      );
+    } catch {
+      // ignore
+    }
+  }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     try {
@@ -300,6 +401,156 @@ export default function App() {
     window.setTimeout(() => {
       setToastMessage((prev) => (prev === msg ? null : prev));
     }, 3200);
+  };
+
+  const handleUpdateStoryInline = (
+    storyId: string,
+    updates: Partial<UserStory>
+  ) => {
+    setProject((prev) => ({
+      ...prev,
+      stories: prev.stories.map((s) =>
+        s.id === storyId ? { ...s, ...updates } : s
+      ),
+    }));
+  };
+
+  const handleBulkUpdateStories = (
+    storyIds: string[],
+    updates: Partial<UserStory>
+  ) => {
+    const idSet = new Set(storyIds);
+    setProject((prev) => ({
+      ...prev,
+      stories: prev.stories.map((s) => {
+        if (!idSet.has(s.id)) return s;
+        const nextCompletedDay =
+          updates.column === 'done'
+            ? s.completedDay ?? prev.sprint.currentDay
+            : updates.column
+              ? undefined
+              : s.completedDay;
+        return { ...s, ...updates, completedDay: nextCompletedDay };
+      }),
+    }));
+    showToast(`Updated ${storyIds.length} selected issue(s)`);
+  };
+
+  const handleBulkDeleteStories = (storyIds: string[]) => {
+    const idSet = new Set(storyIds);
+    setProject((prev) => ({
+      ...prev,
+      stories: prev.stories.filter((s) => !idSet.has(s.id)),
+    }));
+    showToast(`Deleted ${storyIds.length} selected issue(s)`);
+  };
+
+  const handleExecuteAutomationRule = (rule: AutomationRule): number => {
+    let updatedCount = 0;
+    const actionLower = rule.action.toLowerCase();
+    const triggerLower = rule.trigger.toLowerCase();
+
+    setProject((prev) => {
+      const nextStories = prev.stories.map((s) => {
+        let matches = true;
+        if (triggerLower.includes('review/qa')) matches = s.column === 'review-qa';
+        else if (triggerLower.includes('done')) matches = s.column === 'done';
+        else if (triggerLower.includes('in progress') || triggerLower.includes('scheduled'))
+          matches = s.column === 'in-progress';
+        else if (triggerLower.includes('created')) matches = s.column === 'product-backlog';
+
+        if (!matches) return s;
+
+        let changed = false;
+        const next: UserStory = { ...s };
+
+        if (actionLower.includes('assign') && !next.assignee) {
+          next.assignee = prev.githubUsername;
+          changed = true;
+        }
+        if (actionLower.includes('flag') && !next.flagged) {
+          next.flagged = true;
+          changed = true;
+        }
+        if (
+          actionLower.includes('technical debt') &&
+          !next.labels.includes('technical debt')
+        ) {
+          next.labels = [...next.labels, 'technical debt'];
+          changed = true;
+        }
+        if (triggerLower.includes('done') && next.completedDay == null) {
+          next.completedDay = prev.sprint.currentDay;
+          changed = true;
+        }
+        if (actionLower.includes('reviewer') && !next.assignee) {
+          next.assignee = prev.githubUsername;
+          changed = true;
+        }
+        if (changed) updatedCount += 1;
+        return next;
+      });
+      return { ...prev, stories: nextStories };
+    });
+
+    return updatedCount;
+  };
+
+  const handleExportJson = () => {
+    downloadProjectJson(project);
+    showToast('Downloaded JSON project backup');
+  };
+
+  const handleImportJsonTrigger = () => {
+    importInputRef.current?.click();
+  };
+
+  const handleImportJsonFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const result = parseProjectJsonBackup(String(reader.result ?? ''));
+        setProject(result.project);
+        if (result.automationRules) {
+          try {
+            localStorage.setItem(
+              'jira-automation-rules-v1',
+              JSON.stringify(result.automationRules)
+            );
+          } catch {
+            // ignore
+          }
+        }
+        showToast(`Restored backup "${result.project.repoName}"`);
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Could not restore JSON backup'
+        );
+      } finally {
+        if (importInputRef.current) importInputRef.current.value = '';
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const handleExportCsv = () => {
+    downloadStoriesCsv(project);
+    showToast('Exported stories to CSV');
+  };
+
+  const handlePrintReport = () => {
+    printFullProjectReport(project, audit);
+    showToast('Opened printable executive report');
+  };
+
+  const handleNavigateJiraSection = (section: string) => {
+    setActiveView('jira');
+    setJiraSectionRequest({
+      section: section as JiraSectionId,
+      nonce: Date.now(),
+    });
   };
 
   const handleMoveStory = (storyId: string, targetColumn: ColumnId) => {
@@ -845,130 +1096,193 @@ export default function App() {
     <div className="h-screen w-screen overflow-hidden flex bg-slate-50 text-slate-900">
       {/* Desktop Sidebar (Hidden in Clean Screenshot Mode) */}
       {!screenshotMode && (
-        <aside className="hidden md:flex flex-col w-64 shrink-0 bg-white border-r border-slate-200">
-          {/* Brand */}
-          <div className="h-14 px-5 flex items-center border-b border-slate-200">
-            <span className="font-mono text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap truncate">
-              {project.repoName}
-            </span>
+        <aside
+          className={`hidden md:flex flex-col shrink-0 bg-white border-r border-slate-200 transition-all duration-150 ${
+            sidebarCollapsed ? 'w-16' : 'w-64'
+          }`}
+        >
+          {/* Brand + Collapse Toggle */}
+          <div className="h-14 px-3 flex items-center justify-between border-b border-slate-200">
+            {!sidebarCollapsed && (
+              <span className="font-mono text-sm font-bold tracking-tight text-slate-900 whitespace-nowrap truncate pl-2">
+                {project.repoName}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => setSidebarCollapsed((v) => !v)}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              className={`p-1.5 rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900 ${
+                sidebarCollapsed ? 'mx-auto' : ''
+              }`}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="w-4 h-4" />
+              ) : (
+                <PanelLeftClose className="w-4 h-4" />
+              )}
+            </button>
           </div>
 
-          {/* Primary Navigation */}
-          <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Workspace navigation">
-            {NAV_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive =
-                item.id === 'board'
-                  ? activeView === 'board' && activeLens !== 'task-2'
-                  : activeView === item.id;
+          {/* Primary Grouped Navigation */}
+          <nav
+            className="flex-1 px-2 py-3 space-y-3 overflow-y-auto"
+            aria-label="Workspace navigation"
+          >
+            {NAV_GROUPS.map((group) => {
+              const items = NAV_ITEMS.filter((i) => i.group === group);
+              const isCollapsed = Boolean(collapsedNavGroups[group]);
               return (
-                <React.Fragment key={item.id}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedStory(null);
-                      setActiveView(item.id);
-                      if (item.id === 'board' && activeLens === 'task-2') {
-                        setActiveLens('none');
-                      }
-                    }}
-                    className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-md text-left transition-colors ${
-                      isActive
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                    }`}
-                  >
-                    <Icon
-                      className={`w-4 h-4 mt-0.5 shrink-0 ${
-                        isActive ? 'text-white' : 'text-slate-400'
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-semibold leading-tight">
-                        {item.label}
-                      </div>
-                      <div
-                        className={`mt-0.5 text-[11px] truncate ${
-                          isActive ? 'text-slate-300' : 'text-slate-500'
-                        }`}
-                      >
-                        {item.subtitle}
-                      </div>
-                    </div>
-                  </button>
-
-                  {item.id === 'board' && (
+                <div key={group} className="space-y-1">
+                  {!sidebarCollapsed && (
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedStory(null);
-                        setActiveView('board');
-                        setActiveLens('task-2');
-                      }}
-                      className={`w-full flex items-start gap-3 px-3 py-2.5 rounded-md text-left transition-colors ${
-                        activeView === 'board' && activeLens === 'task-2'
-                          ? 'bg-slate-900 text-white'
-                          : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
-                      }`}
+                      onClick={() =>
+                        setCollapsedNavGroups((prev) => ({
+                          ...prev,
+                          [group]: !prev[group],
+                        }))
+                      }
+                      className="w-full px-2.5 py-1 flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 hover:text-slate-600"
                     >
-                      <Tag
-                        className={`w-4 h-4 mt-0.5 shrink-0 ${
-                          activeView === 'board' && activeLens === 'task-2'
-                            ? 'text-white'
-                            : 'text-slate-400'
-                        }`}
-                      />
-                      <div className="min-w-0">
-                        <div className="text-xs font-semibold leading-tight">
-                          Product Backlog
-                        </div>
-                        <div
-                          className={`mt-0.5 text-[11px] truncate ${
-                            activeView === 'board' && activeLens === 'task-2'
-                              ? 'text-slate-300'
-                              : 'text-slate-500'
-                          }`}
-                        >
-                          Task 2 · All 5 Columns Labeled
-                        </div>
-                      </div>
+                      <span>{group}</span>
+                      {isCollapsed ? (
+                        <ChevronRight className="w-3 h-3" />
+                      ) : (
+                        <ChevronDown className="w-3 h-3" />
+                      )}
                     </button>
                   )}
-                </React.Fragment>
+
+                  {(sidebarCollapsed || !isCollapsed) &&
+                    items.map((item) => {
+                      const Icon = item.icon;
+                      const isActive =
+                        item.id === 'board'
+                          ? activeView === 'board' && activeLens !== 'task-2'
+                          : activeView === item.id;
+                      return (
+                        <React.Fragment key={item.id}>
+                          <button
+                            type="button"
+                            title={item.label}
+                            onClick={() => {
+                              setSelectedStory(null);
+                              setActiveView(item.id);
+                              if (item.id === 'board' && activeLens === 'task-2') {
+                                setActiveLens('none');
+                              }
+                            }}
+                            className={`w-full flex items-start gap-2.5 rounded-md text-left transition-colors ${
+                              sidebarCollapsed
+                                ? 'justify-center px-2 py-2.5'
+                                : 'px-2.5 py-2'
+                            } ${
+                              isActive
+                                ? 'bg-slate-900 text-white'
+                                : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                            }`}
+                          >
+                            <Icon
+                              className={`w-4 h-4 shrink-0 ${
+                                sidebarCollapsed ? '' : 'mt-0.5'
+                              } ${isActive ? 'text-white' : 'text-slate-400'}`}
+                            />
+                            {!sidebarCollapsed && (
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold leading-tight">
+                                  {item.label}
+                                </div>
+                                <div
+                                  className={`mt-0.5 text-[10.5px] truncate ${
+                                    isActive ? 'text-slate-300' : 'text-slate-500'
+                                  }`}
+                                >
+                                  {item.subtitle}
+                                </div>
+                              </div>
+                            )}
+                          </button>
+
+                          {item.id === 'board' && !sidebarCollapsed && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedStory(null);
+                                setActiveView('board');
+                                setActiveLens('task-2');
+                              }}
+                              className={`w-full flex items-start gap-2.5 px-2.5 py-2 rounded-md text-left transition-colors ${
+                                activeView === 'board' && activeLens === 'task-2'
+                                  ? 'bg-slate-900 text-white'
+                                  : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+                              }`}
+                            >
+                              <Tag
+                                className={`w-4 h-4 mt-0.5 shrink-0 ${
+                                  activeView === 'board' && activeLens === 'task-2'
+                                    ? 'text-white'
+                                    : 'text-slate-400'
+                                }`}
+                              />
+                              <div className="min-w-0">
+                                <div className="text-xs font-semibold leading-tight">
+                                  Product Backlog
+                                </div>
+                                <div
+                                  className={`mt-0.5 text-[10.5px] truncate ${
+                                    activeView === 'board' &&
+                                    activeLens === 'task-2'
+                                      ? 'text-slate-300'
+                                      : 'text-slate-500'
+                                  }`}
+                                >
+                                  Task 2 · All 5 Columns Labeled
+                                </div>
+                              </div>
+                            </button>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
+                </div>
               );
             })}
           </nav>
 
           {/* Compact Live Rubric Summary */}
-          <div className="p-4 border-t border-slate-200 bg-slate-50/70 space-y-3">
-            <div className="flex items-baseline justify-between">
-              <span className="text-xs font-medium text-slate-600">
-                Rubric Readiness
-              </span>
-              <span className="font-mono text-xs font-semibold tabular-nums text-slate-900">
-                {audit.earnedPoints} / {audit.totalPoints} pts
-              </span>
+          {!sidebarCollapsed && (
+            <div className="p-3.5 border-t border-slate-200 bg-slate-50/70 space-y-2.5">
+              <div className="flex items-baseline justify-between">
+                <span className="text-xs font-medium text-slate-600">
+                  Rubric Readiness
+                </span>
+                <span className="font-mono text-xs font-semibold tabular-nums text-slate-900">
+                  {audit.earnedPoints} / {audit.totalPoints} pts
+                </span>
+              </div>
+              <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                <div
+                  className="h-full bg-blue-700 transition-all duration-200"
+                  style={{
+                    width: `${Math.round((audit.earnedPoints / audit.totalPoints) * 100)}%`,
+                  }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
+                <span>{audit.passedTasks} of 9 tasks passing</span>
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(true)}
+                  className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-blue-700"
+                >
+                  <SlidersHorizontal className="w-3 h-3" />
+                  Configure
+                </button>
+              </div>
             </div>
-            <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
-              <div
-                className="h-full bg-blue-700 transition-all duration-200"
-                style={{
-                  width: `${Math.round((audit.earnedPoints / audit.totalPoints) * 100)}%`,
-                }}
-              />
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-slate-500 tabular-nums">
-              <span>{audit.passedTasks} of 9 tasks passing</span>
-              <button
-                type="button"
-                onClick={() => setSettingsOpen(true)}
-                className="inline-flex items-center gap-1 font-medium text-slate-700 hover:text-blue-700"
-              >
-                <SlidersHorizontal className="w-3 h-3" />
-                Configure
-              </button>
-            </div>
-          </div>
+          )}
         </aside>
       )}
 
@@ -1057,13 +1371,47 @@ export default function App() {
               Jamal Ahmed
             </div>
 
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setCommandPaletteOpen(true)}
+                title="Quick jump (Ctrl/Cmd + K)"
+                className="hidden sm:inline-flex items-center gap-2 px-2.5 py-1.5 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-md hover:bg-slate-100 hover:text-slate-800 transition-colors"
+              >
+                <Search className="w-3.5 h-3.5" />
+                <span>Quick jump</span>
+                <kbd className="font-mono text-[10px] px-1 py-0.2 rounded border border-slate-200 bg-white">
+                  ⌘K
+                </kbd>
+              </button>
+              <button
+                type="button"
+                onClick={handlePrintReport}
+                title="Print executive project report"
+                aria-label="Print executive project report"
+                className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              >
+                <Printer className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setDarkMode((v) => !v)}
+                title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="p-1.5 rounded-md border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+              >
+                {darkMode ? (
+                  <Sun className="w-3.5 h-3.5 text-amber-400" />
+                ) : (
+                  <Moon className="w-3.5 h-3.5" />
+                )}
+              </button>
               <button
                 type="button"
                 onClick={() => setActiveView('audit')}
-                className="px-3.5 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+                className="px-3 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
               >
-                Review & Export ({audit.earnedPoints}/{audit.totalPoints} pts)
+                Review &amp; Export ({audit.earnedPoints}/{audit.totalPoints})
               </button>
             </div>
           </header>
@@ -1403,6 +1751,11 @@ export default function App() {
                 setSelectedStory(null);
                 setScreenshotMode((v) => !v);
               }}
+              sectionRequest={jiraSectionRequest}
+              onUpdateStoryInline={handleUpdateStoryInline}
+              onBulkUpdateStories={handleBulkUpdateStories}
+              onBulkDeleteStories={handleBulkDeleteStories}
+              onExecuteAutomationRule={handleExecuteAutomationRule}
             />
           )}
 
@@ -1678,6 +2031,12 @@ export default function App() {
               onAddHistoricalSprint={handleAddHistoricalSprint}
               onUpdateHistoricalSprint={handleUpdateHistoricalSprint}
               onDeleteHistoricalSprint={handleDeleteHistoricalSprint}
+              onUpdateCurrentDay={(day) =>
+                setProject((prev) => ({
+                  ...prev,
+                  sprint: { ...prev.sprint, currentDay: day },
+                }))
+              }
               screenshotMode={screenshotMode}
               onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
             />
@@ -1755,6 +2114,10 @@ export default function App() {
               onExportAllScreenshots={handleExportAllScreenshots}
             />
           )}
+
+          {activeView === 'admin-docs' && (
+            <AdminDocsVaultView project={project} onNotify={showToast} />
+          )}
         </main>
 
         {/* Bottom Copyright Footer on Every Page */}
@@ -1779,6 +2142,41 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         onSave={handleSaveSettings}
         onResetDefault={handleResetDefault}
+        onExportJson={handleExportJson}
+        onImportJson={handleImportJsonTrigger}
+        onExportCsv={handleExportCsv}
+        onPrintReport={handlePrintReport}
+      />
+
+      {/* Hidden JSON Backup Import Input */}
+      <input
+        ref={importInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="hidden"
+        onChange={handleImportJsonFile}
+      />
+
+      {/* Cmd+K Command Palette */}
+      <CommandPalette
+        open={commandPaletteOpen}
+        onClose={() => setCommandPaletteOpen(false)}
+        project={project}
+        navItems={NAV_ITEMS}
+        darkMode={darkMode}
+        onNavigateView={(view) => {
+          setSelectedStory(null);
+          setActiveView(view);
+        }}
+        onNavigateJiraSection={handleNavigateJiraSection}
+        onSelectStory={setSelectedStory}
+        onCreateStory={() => handleCreateStory('product-backlog')}
+        onToggleDarkMode={() => setDarkMode((v) => !v)}
+        onExportJson={handleExportJson}
+        onImportJson={handleImportJsonTrigger}
+        onExportCsv={handleExportCsv}
+        onPrintReport={handlePrintReport}
+        onOpenSettings={() => setSettingsOpen(true)}
       />
 
       {/* Complete Sprint Modal */}

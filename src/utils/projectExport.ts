@@ -1,0 +1,273 @@
+import {
+  DEFAULT_EPICS,
+  DEFAULT_RELEASE_VERSIONS,
+  DEFAULT_ROADMAP_IDEAS,
+  KANBAN_COLUMNS,
+} from '../data/defaultProject';
+import { ProjectState, TaskAuditResult } from '../types/agile';
+
+function triggerDownload(content: string, filename: string, mimeType: string) {
+  const blob = new Blob([content], { type: mimeType });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function escapeCsvCell(value: unknown): string {
+  const str = String(value ?? '');
+  if (/[",\n\r]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+export function downloadProjectJson(project: ProjectState) {
+  let automationRules: unknown[] = [];
+  try {
+    const raw = localStorage.getItem('jira-automation-rules-v1');
+    if (raw) automationRules = JSON.parse(raw);
+  } catch {
+    automationRules = [];
+  }
+
+  const payload = {
+    schemaVersion: 1,
+    exportedAt: new Date().toISOString(),
+    project,
+    automationRules,
+  };
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  triggerDownload(
+    JSON.stringify(payload, null, 2),
+    `${project.repoName}-backup-${dateStamp}.json`,
+    'application/json'
+  );
+}
+
+export function parseProjectJsonBackup(rawText: string): {
+  project: ProjectState;
+  automationRules?: unknown[];
+} {
+  const parsed = JSON.parse(rawText);
+  const candidate = (parsed?.project ?? parsed) as ProjectState;
+  if (
+    !candidate ||
+    typeof candidate !== 'object' ||
+    !Array.isArray(candidate.stories) ||
+    !candidate.sprint ||
+    typeof candidate.sprint.title !== 'string'
+  ) {
+    throw new Error('Invalid backup format: missing stories or sprint data.');
+  }
+  return {
+    project: candidate,
+    automationRules: Array.isArray(parsed?.automationRules)
+      ? parsed.automationRules
+      : undefined,
+  };
+}
+
+export function downloadStoriesCsv(project: ProjectState) {
+  const epics = project.epics ?? DEFAULT_EPICS;
+  const colTitle = (id: string) =>
+    KANBAN_COLUMNS.find((c) => c.id === id)?.title ?? id;
+
+  const headers = [
+    'Number',
+    'Title',
+    'Type',
+    'Status',
+    'Priority',
+    'Points',
+    'Sprint',
+    'Assignee',
+    'Epic',
+    'Version',
+    'Labels',
+    'Flagged',
+    'Completed Day',
+  ];
+
+  const rows = project.stories.map((s) => {
+    const epicKey = epics.find((e) => e.id === s.epicId)?.key ?? '';
+    return [
+      s.number,
+      s.title,
+      s.issueType ?? 'story',
+      colTitle(s.column),
+      s.priority ?? 'medium',
+      s.estimate ?? '',
+      s.sprint ?? '',
+      s.assignee ?? '',
+      epicKey,
+      s.version ?? '',
+      s.labels.join('; '),
+      s.flagged ? 'Yes' : 'No',
+      s.completedDay ?? '',
+    ]
+      .map(escapeCsvCell)
+      .join(',');
+  });
+
+  const csv = [headers.join(','), ...rows].join('\n');
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  triggerDownload(
+    csv,
+    `${project.repoName}-stories-${dateStamp}.csv`,
+    'text/csv;charset=utf-8'
+  );
+}
+
+export function printFullProjectReport(
+  project: ProjectState,
+  audit: {
+    earnedPoints: number;
+    totalPoints: number;
+    passedTasks: number;
+    tasks: TaskAuditResult[];
+  }
+) {
+  const epics = project.epics ?? DEFAULT_EPICS;
+  const releases = project.releaseVersions ?? DEFAULT_RELEASE_VERSIONS;
+  const ideas = project.roadmapIdeas ?? DEFAULT_ROADMAP_IDEAS;
+  const historical = project.historicalSprints ?? [];
+  const colTitle = (id: string) =>
+    KANBAN_COLUMNS.find((c) => c.id === id)?.title ?? id;
+
+  const totalPts = project.stories.reduce((s, x) => s + (x.estimate ?? 0), 0);
+  const donePts = project.stories
+    .filter((x) => x.column === 'done')
+    .reduce((s, x) => s + (x.estimate ?? 0), 0);
+  const completionPct = totalPts > 0 ? Math.round((donePts / totalPts) * 100) : 0;
+
+  const storyRows = project.stories
+    .map((s) => {
+      const epic = epics.find((e) => e.id === s.epicId)?.key ?? '—';
+      return `<tr>
+        <td>#${escapeHtml(s.number)}</td>
+        <td><strong>${escapeHtml(s.title)}</strong></td>
+        <td>${escapeHtml(s.issueType ?? 'story')}</td>
+        <td>${escapeHtml(colTitle(s.column))}</td>
+        <td>${escapeHtml(s.priority ?? 'medium')}</td>
+        <td style="text-align:right">${escapeHtml(s.estimate ?? '–')}</td>
+        <td>${escapeHtml(epic)}</td>
+        <td>${escapeHtml(s.assignee ? `@${s.assignee}` : 'Unassigned')}</td>
+      </tr>`;
+    })
+    .join('');
+
+  const taskRows = audit.tasks
+    .map(
+      (t) => `<tr>
+        <td>Task ${escapeHtml(t.taskNumber)}</td>
+        <td>${escapeHtml(t.title)}</td>
+        <td>${t.passed ? '<span style="color:#047857;font-weight:700">PASS</span>' : '<span style="color:#b45309;font-weight:700">NEEDS WORK</span>'}</td>
+        <td style="text-align:right">${escapeHtml(t.pointsEarned)} / ${escapeHtml(t.pointsPossible)}</td>
+      </tr>`
+    )
+    .join('');
+
+  const velocityRows = historical
+    .map(
+      (h) => `<tr>
+        <td>${escapeHtml(h.title)}</td>
+        <td style="text-align:right">${escapeHtml(h.committedPoints)}</td>
+        <td style="text-align:right">${escapeHtml(h.completedPoints)}</td>
+        <td style="text-align:right">${h.committedPoints > 0 ? Math.round((h.completedPoints / h.committedPoints) * 100) : 0}%</td>
+      </tr>`
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(project.repoName)} - Executive Project Report</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; margin: 32px; font-size: 12px; line-height: 1.5; }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    h2 { font-size: 14px; margin: 22px 0 8px; padding-bottom: 4px; border-bottom: 1.5px solid #cbd5e1; color: #1e293b; text-transform: uppercase; letter-spacing: 0.04em; }
+    .meta { color: #64748b; font-size: 11px; margin-bottom: 18px; }
+    .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+    .kpi { border: 1px solid #e2e8f0; border-radius: 8px; padding: 10px 12px; background: #f8fafc; }
+    .kpi-label { font-size: 10px; text-transform: uppercase; letter-spacing: 0.05em; color: #64748b; }
+    .kpi-value { font-size: 18px; font-weight: 700; margin-top: 2px; color: #0f172a; }
+    table { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 11px; }
+    th, td { border: 1px solid #e2e8f0; padding: 6px 8px; text-align: left; }
+    th { background: #f1f5f9; font-weight: 600; color: #334155; }
+    .footer { margin-top: 28px; padding-top: 10px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 10px; text-align: center; }
+    @media print { body { margin: 16px; } }
+  </style>
+</head>
+<body>
+  <h1>${escapeHtml(project.repoName)} — Executive Project Report</h1>
+  <div class="meta">Owner: ${escapeHtml(project.displayName)} (@${escapeHtml(project.githubUsername)}) · Sprint: ${escapeHtml(project.sprint.title)} (${escapeHtml(project.sprint.startDate)} to ${escapeHtml(project.sprint.endDate)}, Day ${escapeHtml(project.sprint.currentDay)}/${escapeHtml(project.sprint.durationDays)}) · Generated ${escapeHtml(new Date().toLocaleString())}</div>
+
+  <div class="kpis">
+    <div class="kpi"><div class="kpi-label">Rubric Score</div><div class="kpi-value">${escapeHtml(audit.earnedPoints)} / ${escapeHtml(audit.totalPoints)} pts</div></div>
+    <div class="kpi"><div class="kpi-label">Story Completion</div><div class="kpi-value">${completionPct}% (${escapeHtml(donePts)}/${escapeHtml(totalPts)} pts)</div></div>
+    <div class="kpi"><div class="kpi-label">Total Issues</div><div class="kpi-value">${escapeHtml(project.stories.length)} items</div></div>
+    <div class="kpi"><div class="kpi-label">Epics / Releases / Ideas</div><div class="kpi-value">${escapeHtml(epics.length)} / ${escapeHtml(releases.length)} / ${escapeHtml(ideas.length)}</div></div>
+  </div>
+
+  <h2>Rubric & Submission Audit (${escapeHtml(audit.passedTasks)} / 9 Passing)</h2>
+  <table>
+    <thead><tr><th>Task</th><th>Requirement</th><th>Status</th><th style="text-align:right">Points</th></tr></thead>
+    <tbody>${taskRows}</tbody>
+  </table>
+
+  <h2>Historical Velocity</h2>
+  <table>
+    <thead><tr><th>Sprint</th><th style="text-align:right">Committed (pts)</th><th style="text-align:right">Completed (pts)</th><th style="text-align:right">Predictability</th></tr></thead>
+    <tbody>${velocityRows || '<tr><td colspan="4">No historical sprints logged.</td></tr>'}</tbody>
+  </table>
+
+  <h2>Product Backlog & Sprint Issues</h2>
+  <table>
+    <thead><tr><th>#</th><th>Summary</th><th>Type</th><th>Status</th><th>Priority</th><th style="text-align:right">Pts</th><th>Epic</th><th>Assignee</th></tr></thead>
+    <tbody>${storyRows}</tbody>
+  </table>
+
+  <div class="footer">@ All rights reserved to Jamal Ahmed (jamal.ahmed2@gmail.com).</div>
+</body>
+</html>`;
+
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  document.body.appendChild(iframe);
+
+  const doc = iframe.contentWindow?.document;
+  if (!doc) {
+    document.body.removeChild(iframe);
+    return;
+  }
+  doc.open();
+  doc.write(html);
+  doc.close();
+  setTimeout(() => {
+    iframe.contentWindow?.focus();
+    iframe.contentWindow?.print();
+    setTimeout(() => {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    }, 1000);
+  }, 250);
+}

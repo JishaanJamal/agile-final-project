@@ -1,13 +1,18 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
   BarChart3,
+  ChevronLeft,
+  ChevronRight,
   Gauge,
   Layers,
   Maximize2,
   Minimize2,
+  Pause,
+  Play,
   Plus,
+  RotateCcw,
   Trash2,
   TrendingDown,
   TrendingUp,
@@ -37,6 +42,7 @@ interface SprintAnalyticsViewProps {
     updates: Partial<Omit<HistoricalSprint, 'id'>>
   ) => void;
   onDeleteHistoricalSprint?: (sprintId: string) => void;
+  onUpdateCurrentDay?: (day: number) => void;
   screenshotMode?: boolean;
   onToggleScreenshotMode?: () => void;
 }
@@ -66,6 +72,7 @@ export const SprintAnalyticsView: React.FC<SprintAnalyticsViewProps> = ({
   onAddHistoricalSprint,
   onUpdateHistoricalSprint,
   onDeleteHistoricalSprint,
+  onUpdateCurrentDay,
   screenshotMode = false,
   onToggleScreenshotMode,
 }) => {
@@ -83,7 +90,27 @@ export const SprintAnalyticsView: React.FC<SprintAnalyticsViewProps> = ({
   const [hoveredCfdIdx, setHoveredCfdIdx] = useState<number | null>(null);
 
   const durationDays = Math.max(2, project.sprint.durationDays);
-  const currentDay = Math.min(durationDays, Math.max(1, project.sprint.currentDay));
+  const actualCurrentDay = Math.min(durationDays, Math.max(1, project.sprint.currentDay));
+  const [simDay, setSimDay] = useState<number | null>(null);
+  const [isPlaying, setIsPlaying] = useState(false);
+
+  const currentDay = simDay ?? actualCurrentDay;
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    const timer = window.setInterval(() => {
+      setSimDay((prev) => {
+        const base = prev ?? 1;
+        if (base >= durationDays) {
+          setIsPlaying(false);
+          return durationDays;
+        }
+        return base + 1;
+      });
+    }, 650);
+    return () => window.clearInterval(timer);
+  }, [isPlaying, durationDays]);
+
   const wipLimits = project.wipLimits ?? DEFAULT_WIP_LIMITS;
   const historicalSprints = project.historicalSprints ?? DEFAULT_HISTORICAL_SPRINTS;
 
@@ -1010,6 +1037,113 @@ export const SprintAnalyticsView: React.FC<SprintAnalyticsViewProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Interactive Sprint Day Replay Simulator */}
+        {!screenshotMode && (
+          <div className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 flex flex-wrap items-center gap-3 text-xs">
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  if (isPlaying) {
+                    setIsPlaying(false);
+                  } else {
+                    if (currentDay >= durationDays) setSimDay(1);
+                    else if (simDay === null) setSimDay(1);
+                    setIsPlaying(true);
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-[11px] font-semibold"
+              >
+                {isPlaying ? (
+                  <>
+                    <Pause className="w-3 h-3" />
+                    Pause
+                  </>
+                ) : (
+                  <>
+                    <Play className="w-3 h-3" />
+                    Replay Sprint
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setSimDay(Math.max(1, currentDay - 1));
+                }}
+                aria-label="Previous sprint day"
+                className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPlaying(false);
+                  setSimDay(Math.min(durationDays, currentDay + 1));
+                }}
+                aria-label="Next sprint day"
+                className="p-1 rounded border border-slate-200 text-slate-600 hover:bg-slate-50"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+
+            <div className="flex items-center gap-2.5 flex-1 min-w-[200px]">
+              <span className="font-mono text-[11px] font-semibold text-slate-700 whitespace-nowrap">
+                Day {currentDay} / {durationDays}
+                {simDay !== null && simDay !== actualCurrentDay && (
+                  <span className="ml-1.5 text-[10px] font-bold text-amber-700 uppercase">
+                    Preview
+                  </span>
+                )}
+              </span>
+              <input
+                type="range"
+                min={1}
+                max={durationDays}
+                value={currentDay}
+                aria-label="Simulate sprint day"
+                onChange={(e) => {
+                  setIsPlaying(false);
+                  setSimDay(Number(e.target.value));
+                }}
+                className="flex-1 accent-blue-700"
+              />
+            </div>
+
+            {simDay !== null && (
+              <div className="flex items-center gap-1.5 shrink-0">
+                {onUpdateCurrentDay && simDay !== actualCurrentDay && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onUpdateCurrentDay(simDay);
+                      setSimDay(null);
+                      setIsPlaying(false);
+                    }}
+                    className="px-2 py-1 rounded border border-emerald-200 bg-emerald-50 text-emerald-800 text-[11px] font-semibold hover:bg-emerald-100"
+                  >
+                    Save Day {simDay}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsPlaying(false);
+                    setSimDay(null);
+                  }}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded border border-slate-200 text-slate-600 text-[11px] hover:bg-slate-50"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  Live (Day {actualCurrentDay})
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* OVERVIEW: Both core charts side-by-side above the fold */}
         {activeTab === 'overview' && (

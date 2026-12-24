@@ -52,10 +52,25 @@ export const JiraListView: React.FC<{
   onSelectStory: (story: UserStory) => void;
   onMoveStory: (storyId: string, targetColumn: ColumnId) => void;
   onCreateStory: (defaultColumn?: ColumnId) => void;
-}> = ({ project, onSelectStory, onMoveStory, onCreateStory }) => {
+  onUpdateStoryInline?: (storyId: string, updates: Partial<UserStory>) => void;
+  onBulkUpdateStories?: (
+    storyIds: string[],
+    updates: Partial<UserStory>
+  ) => void;
+  onBulkDeleteStories?: (storyIds: string[]) => void;
+}> = ({
+  project,
+  onSelectStory,
+  onMoveStory,
+  onCreateStory,
+  onUpdateStoryInline,
+  onBulkUpdateStories,
+  onBulkDeleteStories,
+}) => {
   const [query, setQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<ColumnId | 'all'>('all');
   const [typeFilter, setTypeFilter] = useState<IssueType | 'all'>('all');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
   const epics = project.epics ?? DEFAULT_EPICS;
 
@@ -75,6 +90,25 @@ export const JiraListView: React.FC<{
       );
     });
   }, [project.stories, project.repoName, query, statusFilter, typeFilter]);
+
+  const allVisibleSelected =
+    rows.length > 0 && rows.every((r) => selectedIds.includes(r.id));
+
+  const toggleAll = () => {
+    if (allVisibleSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(rows.map((r) => r.id));
+    }
+  };
+
+  const toggleRow = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const clearSelection = () => setSelectedIds([]);
 
   return (
     <div className="h-full flex flex-col bg-white overflow-hidden">
@@ -135,31 +169,155 @@ export const JiraListView: React.FC<{
         </div>
       </div>
 
+      {/* Bulk Action Bar */}
+      {selectedIds.length > 0 && (
+        <div className="px-4 py-2 border-b border-blue-200 bg-blue-50 flex flex-wrap items-center justify-between gap-2 text-xs shrink-0">
+          <div className="flex items-center gap-2 font-semibold text-blue-900">
+            <span>{selectedIds.length} selected</span>
+            <button
+              type="button"
+              onClick={clearSelection}
+              className="text-[11px] font-medium text-blue-700 hover:underline"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {onBulkUpdateStories && (
+              <>
+                <select
+                  defaultValue=""
+                  aria-label="Bulk move status"
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    onBulkUpdateStories(selectedIds, {
+                      column: e.target.value as ColumnId,
+                    });
+                    e.target.value = '';
+                  }}
+                  className="px-2 py-1 text-[11px] font-medium border border-blue-200 rounded bg-white text-slate-700"
+                >
+                  <option value="">Move to status…</option>
+                  {KANBAN_COLUMNS.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.title}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  defaultValue=""
+                  aria-label="Bulk set priority"
+                  onChange={(e) => {
+                    if (!e.target.value) return;
+                    onBulkUpdateStories(selectedIds, {
+                      priority: e.target.value as StoryPriority,
+                    });
+                    e.target.value = '';
+                  }}
+                  className="px-2 py-1 text-[11px] font-medium border border-blue-200 rounded bg-white text-slate-700"
+                >
+                  <option value="">Set priority…</option>
+                  {(Object.keys(PRIORITY_LABELS) as StoryPriority[]).map((p) => (
+                    <option key={p} value={p}>
+                      {PRIORITY_LABELS[p]}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onBulkUpdateStories(selectedIds, {
+                      assignee: project.githubUsername,
+                    })
+                  }
+                  className="px-2 py-1 text-[11px] font-medium rounded border border-blue-200 bg-white text-slate-700 hover:bg-slate-50"
+                >
+                  Assign to me
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onBulkUpdateStories(selectedIds, { flagged: true })
+                  }
+                  className="px-2 py-1 text-[11px] font-medium rounded border border-blue-200 bg-white text-slate-700 hover:bg-slate-50"
+                >
+                  Flag
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onBulkUpdateStories(selectedIds, { flagged: false })
+                  }
+                  className="px-2 py-1 text-[11px] font-medium rounded border border-blue-200 bg-white text-slate-700 hover:bg-slate-50"
+                >
+                  Unflag
+                </button>
+              </>
+            )}
+            {onBulkDeleteStories && (
+              <button
+                type="button"
+                onClick={() => {
+                  onBulkDeleteStories(selectedIds);
+                  clearSelection();
+                }}
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded bg-rose-600 text-white hover:bg-rose-700"
+              >
+                <Trash2 className="w-3 h-3" />
+                Delete
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
       <div className="flex-1 overflow-auto">
-        <table className="w-full text-left border-collapse text-xs min-w-[920px]">
+        <table className="w-full text-left border-collapse text-xs min-w-[960px]">
           <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-600 z-10">
             <tr>
-              <th className="px-3 py-2 font-semibold w-10">Type</th>
+              <th className="px-3 py-2 w-9">
+                <input
+                  type="checkbox"
+                  checked={allVisibleSelected}
+                  onChange={toggleAll}
+                  aria-label="Select all visible rows"
+                  className="rounded border-slate-300"
+                />
+              </th>
+              <th className="px-2 py-2 font-semibold w-10">Type</th>
               <th className="px-3 py-2 font-semibold w-28">Key</th>
               <th className="px-3 py-2 font-semibold">Summary</th>
               <th className="px-3 py-2 font-semibold w-40">Status</th>
-              <th className="px-3 py-2 font-semibold w-28">Priority</th>
-              <th className="px-3 py-2 font-semibold w-28">Epic</th>
+              <th className="px-3 py-2 font-semibold w-32">Priority</th>
+              <th className="px-3 py-2 font-semibold w-24">Epic</th>
               <th className="px-3 py-2 font-semibold w-36">Assignee</th>
               <th className="px-3 py-2 font-semibold w-20 text-right">Points</th>
-              <th className="px-3 py-2 font-semibold w-28">Version</th>
+              <th className="px-3 py-2 font-semibold w-14 text-center">Flag</th>
+              <th className="px-3 py-2 font-semibold w-24">Version</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {rows.map((story) => {
               const epic = epics.find((e) => e.id === story.epicId);
               const epicStyle = epic ? EPIC_COLOR_STYLES[epic.color] : null;
+              const isSelected = selectedIds.includes(story.id);
               return (
                 <tr
                   key={story.id}
-                  className="hover:bg-blue-50/40 transition-colors"
+                  className={`transition-colors ${
+                    isSelected ? 'bg-blue-50/70' : 'hover:bg-blue-50/40'
+                  }`}
                 >
                   <td className="px-3 py-2">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleRow(story.id)}
+                      aria-label={`Select ${story.title}`}
+                      className="rounded border-slate-300"
+                    />
+                  </td>
+                  <td className="px-2 py-2">
                     <IssueTypeIcon type={story.issueType} />
                   </td>
                   <td className="px-3 py-2 font-mono text-slate-500">
@@ -174,7 +332,7 @@ export const JiraListView: React.FC<{
                       {story.flagged && (
                         <Flag className="w-3 h-3 text-rose-500 fill-rose-500 shrink-0" />
                       )}
-                      <span className="truncate max-w-[340px]">
+                      <span className="truncate max-w-[320px]">
                         {story.title}
                       </span>
                     </button>
@@ -196,12 +354,36 @@ export const JiraListView: React.FC<{
                     </select>
                   </td>
                   <td className="px-3 py-2">
-                    <span className="inline-flex items-center gap-1 text-slate-700">
-                      <PriorityIcon priority={story.priority} />
-                      <span>
-                        {PRIORITY_LABELS[story.priority ?? 'medium']}
+                    {onUpdateStoryInline ? (
+                      <div className="inline-flex items-center gap-1">
+                        <PriorityIcon priority={story.priority} />
+                        <select
+                          value={story.priority ?? 'medium'}
+                          onChange={(e) =>
+                            onUpdateStoryInline(story.id, {
+                              priority: e.target.value as StoryPriority,
+                            })
+                          }
+                          aria-label={`Priority for ${story.title}`}
+                          className="px-1 py-0.5 text-[11px] rounded border border-transparent hover:border-slate-200 bg-transparent text-slate-700"
+                        >
+                          {(Object.keys(PRIORITY_LABELS) as StoryPriority[]).map(
+                            (p) => (
+                              <option key={p} value={p}>
+                                {PRIORITY_LABELS[p]}
+                              </option>
+                            )
+                          )}
+                        </select>
+                      </div>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-slate-700">
+                        <PriorityIcon priority={story.priority} />
+                        <span>
+                          {PRIORITY_LABELS[story.priority ?? 'medium']}
+                        </span>
                       </span>
-                    </span>
+                    )}
                   </td>
                   <td className="px-3 py-2">
                     {epic && epicStyle ? (
@@ -217,8 +399,52 @@ export const JiraListView: React.FC<{
                   <td className="px-3 py-2 font-mono text-[11px] text-slate-600">
                     {story.assignee ? `@${story.assignee}` : 'Unassigned'}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono font-semibold tabular-nums text-slate-800">
-                    {story.estimate ?? '–'}
+                  <td className="px-3 py-2 text-right">
+                    {onUpdateStoryInline ? (
+                      <select
+                        value={story.estimate ?? ''}
+                        onChange={(e) =>
+                          onUpdateStoryInline(story.id, {
+                            estimate: e.target.value
+                              ? Number(e.target.value)
+                              : null,
+                          })
+                        }
+                        aria-label={`Points for ${story.title}`}
+                        className="px-1 py-0.5 text-[11px] font-mono font-semibold tabular-nums rounded border border-transparent hover:border-slate-200 bg-transparent text-slate-800 text-right"
+                      >
+                        <option value="">–</option>
+                        {[1, 2, 3, 5, 8, 13].map((pt) => (
+                          <option key={pt} value={pt}>
+                            {pt}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <span className="font-mono font-semibold tabular-nums text-slate-800">
+                        {story.estimate ?? '–'}
+                      </span>
+                    )}
+                  </td>
+                  <td className="px-3 py-2 text-center">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onUpdateStoryInline?.(story.id, {
+                          flagged: !story.flagged,
+                        })
+                      }
+                      aria-label={`Toggle flag for ${story.title}`}
+                      className={`p-1 rounded hover:bg-slate-100 ${
+                        story.flagged ? 'text-rose-500' : 'text-slate-300'
+                      }`}
+                    >
+                      <Flag
+                        className={`w-3.5 h-3.5 ${
+                          story.flagged ? 'fill-rose-500' : ''
+                        }`}
+                      />
+                    </button>
                   </td>
                   <td className="px-3 py-2 font-mono text-[11px] text-slate-500">
                     {story.version ?? '—'}
@@ -666,7 +892,7 @@ export const JiraFormsView: React.FC<{
 };
 
 /* ----------------------------- 4. AUTOMATION VIEW ----------------------------- */
-interface AutomationRule {
+export interface AutomationRule {
   id: string;
   name: string;
   trigger: string;
@@ -707,8 +933,10 @@ const DEFAULT_AUTOMATION_RULES: AutomationRule[] = [
 ];
 
 export const JiraAutomationView: React.FC<{
+  project?: ProjectState;
+  onExecuteRule?: (rule: AutomationRule) => number;
   onNotify: (msg: string) => void;
-}> = ({ onNotify }) => {
+}> = ({ project, onExecuteRule, onNotify }) => {
   const [rules, setRules] = useState<AutomationRule[]>(() => {
     try {
       const raw = localStorage.getItem('jira-automation-rules-v1');
@@ -721,6 +949,7 @@ export const JiraAutomationView: React.FC<{
   const [name, setName] = useState('');
   const [trigger, setTrigger] = useState('Issue created');
   const [action, setAction] = useState('Assign to project lead');
+  const [lastRunSummary, setLastRunSummary] = useState<string | null>(null);
 
   const saveRules = (next: AutomationRule[]) => {
     setRules(next);
@@ -881,17 +1110,22 @@ export const JiraAutomationView: React.FC<{
               <button
                 type="button"
                 onClick={() => {
+                  const updatedCount = onExecuteRule ? onExecuteRule(rule) : 0;
                   saveRules(
                     rules.map((r) =>
                       r.id === rule.id ? { ...r, runs: r.runs + 1 } : r
                     )
                   );
-                  onNotify(`Test ran "${rule.name}"`);
+                  const summary = project
+                    ? `"${rule.name}" updated ${updatedCount} issue(s).`
+                    : `Test ran "${rule.name}"`;
+                  setLastRunSummary(summary);
+                  onNotify(summary);
                 }}
-                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium border border-slate-200 rounded hover:bg-slate-50"
+                className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium border border-blue-200 bg-blue-50 text-blue-800 rounded hover:bg-blue-100"
               >
                 <Play className="w-3 h-3" />
-                Run
+                Run Now
               </button>
               <button
                 type="button"
@@ -918,6 +1152,13 @@ export const JiraAutomationView: React.FC<{
           </div>
         ))}
       </div>
+
+      {lastRunSummary && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-900 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+          <span>{lastRunSummary}</span>
+        </div>
+      )}
     </div>
   );
 };

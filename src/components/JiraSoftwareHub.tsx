@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Archive,
@@ -80,6 +80,7 @@ import {
   JiraSummaryView,
 } from './JiraDevOpsViews';
 import {
+  AutomationRule,
   JiraAppsView,
   JiraAutomationView,
   JiraCalendarView,
@@ -214,6 +215,14 @@ interface JiraSoftwareHubProps {
   onNotify: (msg: string) => void;
   screenshotMode: boolean;
   onToggleScreenshotMode: () => void;
+  sectionRequest?: { section: JiraSectionId; nonce: number } | null;
+  onUpdateStoryInline?: (storyId: string, updates: Partial<UserStory>) => void;
+  onBulkUpdateStories?: (
+    storyIds: string[],
+    updates: Partial<UserStory>
+  ) => void;
+  onBulkDeleteStories?: (storyIds: string[]) => void;
+  onExecuteAutomationRule?: (rule: AutomationRule) => number;
 }
 
 const DISCOVERY_NAV_ITEMS: {
@@ -292,6 +301,15 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
   const { project, screenshotMode } = props;
   const [section, setSection] = useState<JiraSectionId>('discovery');
   const [discoveryMode, setDiscoveryMode] = useState<DiscoveryMode>('ideas');
+
+  useEffect(() => {
+    if (props.sectionRequest?.section) {
+      setSection(props.sectionRequest.section);
+      if (props.sectionRequest.section === 'discovery') {
+        setDiscoveryMode('ideas');
+      }
+    }
+  }, [props.sectionRequest?.section, props.sectionRequest?.nonce]);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [collapsedGroups, setCollapsedGroups] = useState<Record<string, boolean>>({});
   const [openMenu, setOpenMenu] = useState<TopMenuId>('none');
@@ -1196,6 +1214,9 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
               onSelectStory={props.onSelectStory}
               onMoveStory={props.onMoveStory}
               onCreateStory={props.onCreateStory}
+              onUpdateStoryInline={props.onUpdateStoryInline}
+              onBulkUpdateStories={props.onBulkUpdateStories}
+              onBulkDeleteStories={props.onBulkDeleteStories}
             />
           )}
 
@@ -1242,6 +1263,7 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
               onAddHistoricalSprint={props.onAddHistoricalSprint}
               onUpdateHistoricalSprint={props.onUpdateHistoricalSprint}
               onDeleteHistoricalSprint={props.onDeleteHistoricalSprint}
+              onUpdateCurrentDay={props.onUpdateCurrentDay}
               screenshotMode={props.screenshotMode}
               onToggleScreenshotMode={props.onToggleScreenshotMode}
             />
@@ -1326,7 +1348,11 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
           )}
 
           {section === 'automation' && (
-            <JiraAutomationView onNotify={props.onNotify} />
+            <JiraAutomationView
+              project={project}
+              onExecuteRule={props.onExecuteAutomationRule}
+              onNotify={props.onNotify}
+            />
           )}
 
           {section === 'pages' && (

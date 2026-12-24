@@ -252,7 +252,8 @@ export type WorkspaceView =
   | 'triads'
   | 'product-roles'
   | 'dev-practices'
-  | 'audit';
+  | 'audit'
+  | 'admin-docs';
 
 export interface ExportedProof {
   filename: string;

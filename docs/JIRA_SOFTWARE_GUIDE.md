@@ -1,0 +1,49 @@
+# Jira Software Suite Guide
+
+The **Jira Software** tab hosts a self-contained Jira Software & Product Discovery suite mirroring enterprise agile workflows without cluttering the outer workspace.
+
+## Navigation Sections
+
+### 1. Product Discovery (`VIEWS`)
+- **All ideas** — Triaged ideas table with bets, impact/effort dots, insights, and impact score.
+- **Impact assessment** — Structured scoring matrix across impact, effort, confidence, and reach.
+- **Roadmap** — Horizon columns (`Now`, `Next`, `Later`, `No value`) with priority badges, goals, and delivery progress.
+- **Impact vs Effort** — Interactive scatter matrix for quick prioritization.
+- **Timeline roadmap** — Visual schedule across delivery horizons.
+- **Idea intake** — Untriaged stakeholder submissions awaiting triage.
+- **Opportunity tree** — Hierarchical mapping from outcome to opportunity to solution.
+- **Archive & Custom views** — Create and persist custom filtered discovery views.
+
+### 2. Planning
+- **Summary** — High-level project snapshot and delivery metrics.
+- **Backlog** — Epic filtering, sprint commitment, and backlog grooming.
+- **Sprint Planning** — Inputs, planning loop (`What`, `How`, `Who`), and outputs checklist.
+- **Board** — 5-column Kanban board synced with workspace stories and WIP limits.
+- **List (Inline & Bulk Editing)** — Select rows via checkboxes for bulk status transitions, priority updates, assign-to-me, flag/unflag, or delete. Edit priority, story points, and flags directly inline.
+- **Calendar** — Monthly schedule overlaying sprint window and release dates.
+- **Reports** — Velocity, burnup, and status breakdowns.
+- **Burndown & Velocity** — Ideal vs actual burndown and editable historical sprints.
+- **Sprint Analytics** — Dedicated Velocity Trends, Cumulative Flow Diagram, Cycle/WIP health, and interactive day-by-day Sprint Replay Simulator.
+
+### 3. Issues & Work
+- **Issues** — Filterable navigator with issue type icons, priority indicators, and status transitions.
+- **Forms** — Intake forms that create real backlog `UserStory` items or `RoadmapIdea` entries.
+- **Components** — Architectural component catalog mapped to stories.
+
+### 4. Development & Ops
+- **Code** — Branch/commit view linked to tracked issue keys.
+- **Security** — Vulnerability and compliance check tracker.
+- **Releases** — Version management (`unreleased`, `released`, `archived`).
+- **Deployments** — Environment deployment log (`dev`, `staging`, `prod`).
+- **Incidents & On-call** — Severity-tracked operational incident board (`SEV-1` to `SEV-3`).
+- **Automation** — Live `WHEN / IF / THEN` rule builder. Clicking **Run Now** executes the rule against matching stories in `project.stories` (auto-assign, flag, add `technical debt` label, or record `completedDay`).
+
+### 5. Knowledge & Admin
+- **Project pages** — Embedded Confluence-style whiteboard and sticky notes.
+- **People & Teams** — Team directory and role overview.
+- **Apps** — Integrations marketplace view.
+- **Project settings** — Sprint configuration, keys, and workspace metadata.
+
+---
+
+@ All rights reserved to Jamal Ahmed (jamal.ahmed2@gmail.com).
