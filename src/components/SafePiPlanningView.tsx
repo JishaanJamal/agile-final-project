@@ -2,11 +2,14 @@ import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
   Award,
+  Calculator,
   CheckCircle2,
   ClipboardList,
   Compass,
   Image as ImageIcon,
+  Kanban,
   Layers,
+  LayoutGrid,
   Plus,
   RefreshCcw,
   ShieldAlert,
@@ -15,6 +18,12 @@ import {
   Users,
 } from 'lucide-react';
 import { ProjectState } from '../types/agile';
+import {
+  SafePiObjectivesView,
+  SafePortfolioKanbanView,
+  SafeProgramBoardView,
+  SafeWsjfPrioritizerView,
+} from './SafeEnterpriseModules';
 
 type SafeTab =
   | 'all'
@@ -23,6 +32,10 @@ type SafeTab =
   | 'event'
   | 'post-end'
   | 'roam-vote'
+  | 'program-board'
+  | 'objectives'
+  | 'wsjf'
+  | 'portfolio'
   | 'poster';
 
 type RoamCategory = 'R' | 'O' | 'A' | 'M';
@@ -651,6 +664,10 @@ export const SafePiPlanningView: React.FC<SafePiPlanningViewProps> = ({
                 { id: 'event', label: '2-Day Event & Outputs', icon: Users },
                 { id: 'post-end', label: 'Post-PI & I&A', icon: Target },
                 { id: 'roam-vote', label: `ROAM & Vote (${voteStats.avg})`, icon: ShieldAlert },
+                { id: 'program-board', label: 'Program Board', icon: LayoutGrid },
+                { id: 'objectives', label: 'PI Objectives', icon: Award },
+                { id: 'wsjf', label: 'WSJF', icon: Calculator },
+                { id: 'portfolio', label: 'Portfolio Kanban', icon: Kanban },
                 { id: 'poster', label: 'Reference Image', icon: ImageIcon },
               ] as { id: SafeTab; label: string; icon: React.FC<{ className?: string }> }[]
             ).map((tab) => {
@@ -1209,6 +1226,16 @@ export const SafePiPlanningView: React.FC<SafePiPlanningViewProps> = ({
             </div>
           </section>
         )}
+
+        {/* SAFe 6.0 Enterprise Modules */}
+        {activeTab === 'program-board' && (
+          <SafeProgramBoardView project={project} />
+        )}
+        {activeTab === 'objectives' && (
+          <SafePiObjectivesView project={project} />
+        )}
+        {activeTab === 'wsjf' && <SafeWsjfPrioritizerView />}
+        {activeTab === 'portfolio' && <SafePortfolioKanbanView />}
       </div>
     </div>
   );

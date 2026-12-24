@@ -31,9 +31,13 @@ import {
   getWindowsFullAppCommand,
 } from '../data/markdownDocs';
 import { ProjectState } from '../types/agile';
+import {
+  isAdminSessionActive,
+  lockAdminSession,
+  unlockAdminSession,
+} from '../utils/security';
 
 const DOCS_STORAGE_KEY = 'agile-admin-markdown-docs-v1';
-const ADMIN_SESSION_KEY = 'agile-admin-docs-unlocked-v1';
 
 function loadDocs(): MarkdownDocRecord[] {
   try {
@@ -346,13 +350,7 @@ export const AdminDocsVaultView: React.FC<AdminDocsVaultViewProps> = ({
   project,
   onNotify,
 }) => {
-  const [unlocked, setUnlocked] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(ADMIN_SESSION_KEY) === ADMIN_EMAIL;
-    } catch {
-      return false;
-    }
-  });
+  const [unlocked, setUnlocked] = useState<boolean>(isAdminSessionActive);
   const [emailInput, setEmailInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState(false);
@@ -405,15 +403,10 @@ export const AdminDocsVaultView: React.FC<AdminDocsVaultViewProps> = ({
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
-    const cleaned = emailInput.trim().toLowerCase();
-    if (cleaned === ADMIN_EMAIL.toLowerCase()) {
+    const res = unlockAdminSession(emailInput);
+    if (res.ok) {
       setUnlocked(true);
       setAuthError(null);
-      try {
-        sessionStorage.setItem(ADMIN_SESSION_KEY, ADMIN_EMAIL);
-      } catch {
-        // ignore
-      }
       onNotify(`Admin access unlocked for ${ADMIN_NAME}`);
     } else {
       setAuthError(
@@ -426,11 +419,7 @@ export const AdminDocsVaultView: React.FC<AdminDocsVaultViewProps> = ({
     setUnlocked(false);
     setEmailInput('');
     setDraftContent(null);
-    try {
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-    } catch {
-      // ignore
-    }
+    lockAdminSession('Admin locked Docs Vault');
     onNotify('Locked Admin Docs vault');
   };
 

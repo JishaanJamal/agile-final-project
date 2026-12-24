@@ -13,10 +13,17 @@ import {
 } from 'lucide-react';
 import { ADMIN_EMAIL, ADMIN_NAME } from '../data/markdownDocs';
 import { ProjectState } from '../types/agile';
-
-const ADMIN_SESSION_KEY = 'agile-admin-docs-unlocked-v1';
+import {
+  appendAuditEvent,
+  isAdminSessionActive,
+  lockAdminSession,
+  sanitizeImageUrl,
+  unlockAdminSession,
+  validateImageUpload,
+} from '../utils/security';
 
 async function resizeImageToDataUrl(file: File): Promise<string> {
+  validateImageUpload(file);
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = () => reject(new Error('Could not read image file.'));
@@ -90,13 +97,7 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
   const [durationDays, setDurationDays] = useState(project.sprint.durationDays);
   const [currentDay, setCurrentDay] = useState(project.sprint.currentDay);
   const [syncStoriesToNewValues, setSyncStoriesToNewValues] = useState(true);
-  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(ADMIN_SESSION_KEY) === ADMIN_EMAIL;
-    } catch {
-      return false;
-    }
-  });
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(isAdminSessionActive);
   const [adminEmailInput, setAdminEmailInput] = useState('');
   const [adminError, setAdminError] = useState<string | null>(null);
   const [avatarError, setAvatarError] = useState(false);
@@ -119,13 +120,7 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
       setSyncStoriesToNewValues(true);
       setAvatarError(false);
       setAdminError(null);
-      try {
-        setAdminUnlocked(
-          sessionStorage.getItem(ADMIN_SESSION_KEY) === ADMIN_EMAIL
-        );
-      } catch {
-        setAdminUnlocked(false);
-      }
+      setAdminUnlocked(isAdminSessionActive());
     }
   }, [isOpen, project]);
 
@@ -223,11 +218,7 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
                     onClick={() => {
                       setAdminUnlocked(false);
                       setAdminEmailInput('');
-                      try {
-                        sessionStorage.removeItem(ADMIN_SESSION_KEY);
-                      } catch {
-                        // ignore
-                      }
+                      lockAdminSession('Admin locked session from Workspace Settings');
                     }}
                     className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 shrink-0"
                   >
@@ -248,10 +239,21 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
                       const file = e.target.files?.[0];
                       if (!file) return;
                       try {
-                        const dataUrl = await resizeImageToDataUrl(file);
+                        const dataUrl = sanitizeImageUrl(
+                          await resizeImageToDataUrl(file)
+                        );
+                        if (!dataUrl) {
+                          throw new Error('Processed image failed safety validation.');
+                        }
                         setAvatarError(false);
                         setAdminError(null);
                         onUpdateAvatarUrl(dataUrl);
+                        appendAuditEvent({
+                          category: 'settings',
+                          action: 'admin_avatar_updated',
+                          actor: ADMIN_EMAIL,
+                          detail: 'Admin updated workspace profile photo (raster 256×256).',
+                        });
                       } catch (err) {
                         setAdminError(
                           err instanceof Error
@@ -302,17 +304,10 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
                   <button
                     type="button"
                     onClick={() => {
-                      if (
-                        adminEmailInput.trim().toLowerCase() ===
-                        ADMIN_EMAIL.toLowerCase()
-                      ) {
+                      const res = unlockAdminSession(adminEmailInput);
+                      if (res.ok) {
                         setAdminUnlocked(true);
                         setAdminError(null);
-                        try {
-                          sessionStorage.setItem(ADMIN_SESSION_KEY, ADMIN_EMAIL);
-                        } catch {
-                          // ignore
-                        }
                       } else {
                         setAdminError(
                           `Access denied. Only ${ADMIN_NAME} (${ADMIN_EMAIL}) can update the profile photo.`

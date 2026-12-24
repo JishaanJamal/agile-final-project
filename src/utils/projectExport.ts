@@ -5,6 +5,14 @@ import {
   KANBAN_COLUMNS,
 } from '../data/defaultProject';
 import { ProjectState, TaskAuditResult } from '../types/agile';
+import {
+  appendAuditEvent,
+  neutralizeCsvCell,
+  safeJsonParse,
+  sanitizeFilename,
+  sanitizeImageUrl,
+  stripDangerousKeys,
+} from './security';
 
 function triggerDownload(content: string, filename: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -19,11 +27,7 @@ function triggerDownload(content: string, filename: string, mimeType: string) {
 }
 
 function escapeCsvCell(value: unknown): string {
-  const str = String(value ?? '');
-  if (/[",\n\r]/.test(str)) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
+  return neutralizeCsvCell(value);
 }
 
 function escapeHtml(value: unknown): string {
@@ -51,19 +55,34 @@ export function downloadProjectJson(project: ProjectState) {
     automationRules,
   };
   const dateStamp = new Date().toISOString().slice(0, 10);
+  const safeName = `${sanitizeFilename(project.repoName, 'project')}-backup-${dateStamp}.json`;
   triggerDownload(
     JSON.stringify(payload, null, 2),
-    `${project.repoName}-backup-${dateStamp}.json`,
+    safeName,
     'application/json'
   );
+  appendAuditEvent({
+    category: 'export',
+    action: 'json_backup_exported',
+    actor: project.displayName,
+    detail: `Exported backup ${safeName} (${project.stories.length} stories).`,
+  });
 }
 
 export function parseProjectJsonBackup(rawText: string): {
   project: ProjectState;
   automationRules?: unknown[];
 } {
-  const parsed = JSON.parse(rawText);
-  const candidate = (parsed?.project ?? parsed) as ProjectState;
+  if (rawText.length > 5 * 1024 * 1024) {
+    throw new Error('Backup file exceeds the 5 MB safety limit.');
+  }
+  const parsed = safeJsonParse<Record<string, unknown> | null>(rawText, null);
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('Invalid JSON backup file.');
+  }
+  const candidate = stripDangerousKeys(
+    (parsed.project ?? parsed) as ProjectState
+  );
   if (
     !candidate ||
     typeof candidate !== 'object' ||
@@ -73,10 +92,17 @@ export function parseProjectJsonBackup(rawText: string): {
   ) {
     throw new Error('Invalid backup format: missing stories or sprint data.');
   }
+  candidate.avatarUrl = sanitizeImageUrl(candidate.avatarUrl);
+  appendAuditEvent({
+    category: 'security',
+    action: 'json_backup_validated',
+    actor: candidate.displayName || 'admin',
+    detail: `Validated and sanitized imported backup (${candidate.stories.length} stories).`,
+  });
   return {
     project: candidate,
-    automationRules: Array.isArray(parsed?.automationRules)
-      ? parsed.automationRules
+    automationRules: Array.isArray(parsed.automationRules)
+      ? (stripDangerousKeys(parsed.automationRules) as unknown[])
       : undefined,
   };
 }
@@ -125,11 +151,14 @@ export function downloadStoriesCsv(project: ProjectState) {
 
   const csv = [headers.join(','), ...rows].join('\n');
   const dateStamp = new Date().toISOString().slice(0, 10);
-  triggerDownload(
-    csv,
-    `${project.repoName}-stories-${dateStamp}.csv`,
-    'text/csv;charset=utf-8'
-  );
+  const safeName = `${sanitizeFilename(project.repoName, 'project')}-stories-${dateStamp}.csv`;
+  triggerDownload(csv, safeName, 'text/csv;charset=utf-8');
+  appendAuditEvent({
+    category: 'export',
+    action: 'csv_stories_exported',
+    actor: project.displayName,
+    detail: `Exported formula-safe CSV ${safeName} (${project.stories.length} rows).`,
+  });
 }
 
 export function printFullProjectReport(
@@ -247,6 +276,7 @@ export function printFullProjectReport(
 </html>`;
 
   const iframe = document.createElement('iframe');
+  iframe.setAttribute('sandbox', 'allow-same-origin allow-modals');
   iframe.style.position = 'fixed';
   iframe.style.right = '0';
   iframe.style.bottom = '0';
@@ -254,6 +284,12 @@ export function printFullProjectReport(
   iframe.style.height = '0';
   iframe.style.border = '0';
   document.body.appendChild(iframe);
+  appendAuditEvent({
+    category: 'export',
+    action: 'report_printed',
+    actor: project.displayName,
+    detail: `Generated sandboxed executive report for ${project.repoName}.`,
+  });
 
   const doc = iframe.contentWindow?.document;
   if (!doc) {

@@ -8,6 +8,7 @@ import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
+  Clock,
   Code2,
   Columns3,
   Component,
@@ -15,6 +16,7 @@ import {
   FileText,
   GanttChartSquare,
   Gauge,
+  GitBranch,
   GitFork,
   HelpCircle,
   Inbox,
@@ -33,9 +35,11 @@ import {
   ScatterChart,
   Search,
   Settings,
+  ShieldAlert,
   ShieldCheck,
   Siren,
   Table2,
+  Target,
   TrendingDown,
   Users,
   X,
@@ -92,6 +96,12 @@ import {
 } from './JiraExtendedViews';
 import { KanbanBoard } from './KanbanBoard';
 import { ReleasesView } from './ReleasesView';
+import {
+  JiraAuditLogView,
+  JiraGoalsView,
+  JiraTimeTrackingView,
+  JiraWorkflowEditorView,
+} from './JiraProModules';
 import { ReportsView } from './ReportsView';
 import { DiscoveryMode, RoadmapView } from './RoadmapView';
 import { SprintAnalyticsView } from './SprintAnalyticsView';
@@ -120,6 +130,10 @@ export type JiraSectionId =
   | 'pages'
   | 'people'
   | 'apps'
+  | 'goals'
+  | 'workflows'
+  | 'timetracking'
+  | 'audit-log'
   | 'settings';
 
 type TopMenuId =
@@ -264,6 +278,7 @@ const SIDEBAR_GROUPS: {
       { id: 'reports', label: 'Reports', icon: BarChart3 },
       { id: 'burndown', label: 'Burndown & Velocity', icon: TrendingDown },
       { id: 'analytics', label: 'Sprint Analytics', icon: Activity },
+      { id: 'goals', label: 'Goals & OKRs', icon: Target },
     ],
   },
   {
@@ -271,6 +286,7 @@ const SIDEBAR_GROUPS: {
     title: 'Issues & Work',
     items: [
       { id: 'issues', label: 'Issues', icon: ListChecks },
+      { id: 'timetracking', label: 'Time Tracking', icon: Clock },
       { id: 'forms', label: 'Forms', icon: FileInput },
       { id: 'components', label: 'Components', icon: Component },
     ],
@@ -284,6 +300,7 @@ const SIDEBAR_GROUPS: {
       { id: 'releases', label: 'Releases', icon: Package },
       { id: 'deployments', label: 'Deployments', icon: Rocket },
       { id: 'incidents', label: 'Incidents & On-call', icon: Siren },
+      { id: 'workflows', label: 'Workflows', icon: GitBranch },
       { id: 'automation', label: 'Automation', icon: Zap },
     ],
   },
@@ -294,6 +311,7 @@ const SIDEBAR_GROUPS: {
       { id: 'pages', label: 'Project pages', icon: FileText },
       { id: 'people', label: 'People & Teams', icon: Users },
       { id: 'apps', label: 'Apps', icon: Puzzle },
+      { id: 'audit-log', label: 'Security Audit Log', icon: ShieldAlert },
       { id: 'settings', label: 'Project settings', icon: Settings },
     ],
   },
@@ -395,6 +413,10 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
       'pages',
       'people',
       'apps',
+      'goals',
+      'workflows',
+      'timetracking',
+      'audit-log',
       'settings',
     ];
     if (allowed.includes(target as JiraSectionId)) {
@@ -1394,6 +1416,26 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
           )}
 
           {section === 'apps' && <JiraAppsView onNotify={props.onNotify} />}
+
+          {section === 'goals' && (
+            <JiraGoalsView project={project} onNotify={props.onNotify} />
+          )}
+
+          {section === 'workflows' && (
+            <JiraWorkflowEditorView project={project} onNotify={props.onNotify} />
+          )}
+
+          {section === 'timetracking' && (
+            <JiraTimeTrackingView
+              project={project}
+              onSelectStory={props.onSelectStory}
+              onNotify={props.onNotify}
+            />
+          )}
+
+          {section === 'audit-log' && (
+            <JiraAuditLogView project={project} onNotify={props.onNotify} />
+          )}
 
           {section === 'settings' && (
             <JiraProjectSettingsView

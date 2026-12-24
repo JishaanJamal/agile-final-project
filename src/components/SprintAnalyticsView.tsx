@@ -31,6 +31,7 @@ import {
 } from '../types/agile';
 import { computeTeamVelocity } from '../utils/rubricAudit';
 import { getIssueKey, IssueTypeIcon, PriorityIcon } from './IssueMetaIcons';
+import { MonteCarloForecastWidget } from './MonteCarloForecastWidget';
 
 interface SprintAnalyticsViewProps {
   project: ProjectState;
@@ -47,7 +48,7 @@ interface SprintAnalyticsViewProps {
   onToggleScreenshotMode?: () => void;
 }
 
-type AnalyticsTab = 'overview' | 'velocity' | 'cfd' | 'flow';
+type AnalyticsTab = 'overview' | 'forecast' | 'velocity' | 'cfd' | 'flow';
 type CfdUnit = 'points' | 'issues';
 
 interface CfdStageMeta {
@@ -920,6 +921,7 @@ export const SprintAnalyticsView: React.FC<SprintAnalyticsViewProps> = ({
               {(
                 [
                   { id: 'overview', label: 'Overview' },
+                  { id: 'forecast', label: 'Monte Carlo' },
                   { id: 'velocity', label: 'Velocity Trends' },
                   { id: 'cfd', label: 'Cumulative Flow' },
                   { id: 'flow', label: 'Cycle & WIP' },
@@ -1187,7 +1189,30 @@ export const SprintAnalyticsView: React.FC<SprintAnalyticsViewProps> = ({
                 ))}
               </div>
             </div>
+            {/* Predictive Monte Carlo Velocity Forecast */}
+            <MonteCarloForecastWidget
+              project={project}
+              currentDay={currentDay}
+              projectedCurrentSprintPts={
+                velocity.bars.find((b) => b.isCurrent)?.projectedPoints ??
+                Math.round(velocity.currentDailyRate * durationDays)
+              }
+              onExpand={() => setActiveTab('forecast')}
+            />
           </div>
+        )}
+
+        {/* MONTE CARLO FORECAST TAB */}
+        {activeTab === 'forecast' && (
+          <MonteCarloForecastWidget
+            project={project}
+            currentDay={currentDay}
+            projectedCurrentSprintPts={
+              velocity.bars.find((b) => b.isCurrent)?.projectedPoints ??
+              Math.round(velocity.currentDailyRate * durationDays)
+            }
+            expanded
+          />
         )}
 
         {/* VELOCITY TRENDS TAB */}
