@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Archive,
   ChevronDown,
@@ -238,6 +238,11 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   const [startDate, setStartDate] = useState(project.sprint.startDate);
   const [endDate, setEndDate] = useState('2026-12-20');
   const [color, setColor] = useState<EpicColor>('blue');
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [project.avatarUrl]);
 
   const epics = project.epics ?? DEFAULT_EPICS;
   const ideas = project.roadmapIdeas ?? DEFAULT_ROADMAP_IDEAS;
@@ -537,17 +542,28 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
 
           <div className="flex items-center gap-1.5 shrink-0 pl-2">
             <div className="hidden xl:flex items-center -space-x-1.5 mr-1">
-              {['JA', 'PN', 'DC', 'MR'].map((initials, idx) => (
-                <span
-                  key={initials}
-                  className={`w-6 h-6 rounded-full border-2 border-white text-[9.5px] font-bold flex items-center justify-center text-white ${
-                    ['bg-blue-700', 'bg-emerald-600', 'bg-amber-600', 'bg-violet-600'][idx]
-                  }`}
-                  title={['Jamal Ahmed', 'Priya Nair', 'David Chen', 'Maya Rao'][idx]}
-                >
-                  {initials}
-                </span>
-              ))}
+              {['JA', 'PN', 'DC', 'MR'].map((initials, idx) =>
+                idx === 0 && !avatarError && project.avatarUrl ? (
+                  <img
+                    key={initials}
+                    src={project.avatarUrl}
+                    alt="Jamal Ahmed"
+                    title="Jamal Ahmed"
+                    onError={() => setAvatarError(true)}
+                    className="w-6 h-6 rounded-full border-2 border-white object-cover bg-slate-900 shrink-0"
+                  />
+                ) : (
+                  <span
+                    key={initials}
+                    className={`w-6 h-6 rounded-full border-2 border-white text-[9.5px] font-bold flex items-center justify-center text-white ${
+                      ['bg-blue-700', 'bg-emerald-600', 'bg-amber-600', 'bg-violet-600'][idx]
+                    }`}
+                    title={['Jamal Ahmed', 'Priya Nair', 'David Chen', 'Maya Rao'][idx]}
+                  >
+                    {initials}
+                  </span>
+                )
+              )}
               <span className="w-6 h-6 rounded-full border-2 border-white bg-slate-200 text-slate-700 text-[9px] font-bold flex items-center justify-center">
                 +3
               </span>

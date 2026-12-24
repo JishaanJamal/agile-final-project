@@ -317,6 +317,11 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
   const [openMenu, setOpenMenu] = useState<TopMenuId>('none');
   const [globalSearch, setGlobalSearch] = useState('');
   const [searchFocused, setSearchFocused] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [project.avatarUrl]);
 
   // Sidebar feedback modal & quick Create view modal
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -905,9 +910,18 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
                 type="button"
                 onClick={() => toggleMenu('profile')}
                 aria-label="Account profile"
-                className="w-7 h-7 rounded-full bg-slate-800 text-white text-[10px] font-bold flex items-center justify-center hover:ring-2 hover:ring-blue-500/40"
+                className="w-7 h-7 rounded-full overflow-hidden bg-slate-800 text-white text-[10px] font-bold flex items-center justify-center hover:ring-2 hover:ring-blue-500/40"
               >
-                {initials}
+                {!avatarError && project.avatarUrl ? (
+                  <img
+                    src={project.avatarUrl}
+                    alt={project.displayName}
+                    onError={() => setAvatarError(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  initials
+                )}
               </button>
               {openMenu === 'profile' && (
                 <div className="absolute right-0 mt-1.5 w-52 rounded-lg border border-slate-200 bg-white shadow-xl p-3 z-50 text-xs space-y-1.5">

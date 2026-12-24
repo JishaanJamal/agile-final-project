@@ -712,6 +712,7 @@ export async function exportBurndownScreenshot(
     throw new Error('Canvas 2D context unavailable');
   }
   ctx.scale(scale, scale);
+  const avatarImg = await loadImage(project.avatarUrl);
 
   const {
     totalPoints,
@@ -751,12 +752,21 @@ export async function exportBurndownScreenshot(
     64
   );
 
-  // Header Right: Jamal Ahmed
+  // Header Right: Jamal Ahmed + Admin Profile Photo
   ctx.fillStyle = '#0F172A';
   ctx.font = '700 14px "Plus Jakarta Sans", -apple-system, sans-serif';
+  const burndownNameW = ctx.measureText('Jamal Ahmed').width;
   ctx.textAlign = 'right';
   ctx.fillText('Jamal Ahmed', width - 40, 48);
   ctx.textAlign = 'left';
+  drawCircularAvatar(
+    ctx,
+    avatarImg,
+    project.displayName,
+    width - 40 - burndownNameW - 38,
+    29,
+    28
+  );
 
   // KPI Strip
   const kpiY = 112;

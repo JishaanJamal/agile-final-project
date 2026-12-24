@@ -24,6 +24,7 @@ import {
   SlidersHorizontal,
   Sun,
   Tag,
+  Target,
   TrendingDown,
   Users,
   X,
@@ -45,6 +46,7 @@ import { ReleasesView } from './components/ReleasesView';
 import { ReportsView } from './components/ReportsView';
 import { RetrospectiveView } from './components/RetrospectiveView';
 import { RoadmapView } from './components/RoadmapView';
+import { SafePiPlanningView } from './components/SafePiPlanningView';
 import { SprintAnalyticsView } from './components/SprintAnalyticsView';
 import { SprintPlanningView } from './components/SprintPlanningView';
 import { StoryDrawer } from './components/StoryDrawer';
@@ -178,7 +180,23 @@ function loadInitialProject(): ProjectState {
       productDiscoveryComments: Array.isArray(parsed.productDiscoveryComments)
         ? parsed.productDiscoveryComments
         : DEFAULT_DISCOVERY_COMMENTS.map((c) => ({ ...c })),
-      avatarUrl: parsed.avatarUrl || AVATAR_ASSET_PATH,
+      avatarUrl: (() => {
+        const OLD_DEFAULT =
+          '/src/assets/images/assignee_avatar_portrait_1797093327410.jpg';
+        const MIGRATION_KEY = 'agile-admin-avatar-migrated-v1';
+        try {
+          if (localStorage.getItem(MIGRATION_KEY) !== '1') {
+            localStorage.setItem(MIGRATION_KEY, '1');
+            return AVATAR_ASSET_PATH;
+          }
+        } catch {
+          // ignore storage errors
+        }
+        if (!parsed.avatarUrl || parsed.avatarUrl === OLD_DEFAULT) {
+          return AVATAR_ASSET_PATH;
+        }
+        return parsed.avatarUrl;
+      })(),
       exportedProofs: parsed.exportedProofs ?? {},
     };
   } catch {
@@ -278,6 +296,13 @@ const NAV_ITEMS: {
     icon: Boxes,
   },
   {
+    id: 'safe',
+    label: 'SAFe PI Planning',
+    subtitle: 'ART, RTE, ROAM & Vote',
+    group: 'Product & Strategy',
+    icon: Target,
+  },
+  {
     id: 'audit',
     label: 'Submission Audit',
     subtitle: 'All 9 Tasks · 20 pts',
@@ -318,6 +343,7 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   triads: 'Product Triads',
   'product-roles': 'PM vs PO & History',
   'dev-practices': 'Effective Software Development',
+  safe: 'SAFe PI Planning',
   audit: 'Submission Audit',
   'admin-docs': 'Admin Docs (.md) Vault',
 };
@@ -332,6 +358,11 @@ export default function App() {
   const [screenshotMode, setScreenshotMode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [headerAvatarError, setHeaderAvatarError] = useState(false);
+
+  useEffect(() => {
+    setHeaderAvatarError(false);
+  }, [project.avatarUrl]);
   const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
   const [jiraSectionRequest, setJiraSectionRequest] = useState<{
     section: JiraSectionId;
@@ -1373,9 +1404,26 @@ export default function App() {
               </nav>
             </div>
 
-            <div className="text-sm font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0">
-              Jamal Ahmed
-            </div>
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              title="Profile photo & workspace settings (Admin)"
+              className="inline-flex items-center gap-2 text-sm font-semibold tracking-tight text-slate-900 whitespace-nowrap shrink-0 hover:opacity-85 transition-opacity"
+            >
+              <span className="w-7 h-7 rounded-full overflow-hidden border border-slate-300 bg-slate-900 text-white text-[10.5px] font-bold flex items-center justify-center shrink-0">
+                {!headerAvatarError && project.avatarUrl ? (
+                  <img
+                    src={project.avatarUrl}
+                    alt="Jamal Ahmed"
+                    onError={() => setHeaderAvatarError(true)}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  'JA'
+                )}
+              </span>
+              <span>Jamal Ahmed</span>
+            </button>
 
             <div className="flex items-center gap-2 shrink-0">
               <button
@@ -1422,7 +1470,19 @@ export default function App() {
             </div>
           </header>
         ) : (
-          <header className="h-11 shrink-0 bg-white border-b border-slate-200 px-6 flex items-center justify-center">
+          <header className="h-11 shrink-0 bg-white border-b border-slate-200 px-6 flex items-center justify-center gap-2">
+            <span className="w-6 h-6 rounded-full overflow-hidden border border-slate-300 bg-slate-900 text-white text-[9.5px] font-bold flex items-center justify-center shrink-0">
+              {!headerAvatarError && project.avatarUrl ? (
+                <img
+                  src={project.avatarUrl}
+                  alt="Jamal Ahmed"
+                  onError={() => setHeaderAvatarError(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                'JA'
+              )}
+            </span>
             <span className="text-sm font-semibold tracking-tight text-slate-900 whitespace-nowrap">
               Jamal Ahmed
             </span>
@@ -2110,6 +2170,14 @@ export default function App() {
             />
           )}
 
+          {activeView === 'safe' && (
+            <SafePiPlanningView
+              project={project}
+              screenshotMode={screenshotMode}
+              onToggleScreenshotMode={() => setScreenshotMode((v) => !v)}
+            />
+          )}
+
           {activeView === 'audit' && (
             <SubmissionAuditView
               project={project}
@@ -2150,6 +2218,14 @@ export default function App() {
         onClose={() => setSettingsOpen(false)}
         onSave={handleSaveSettings}
         onResetDefault={handleResetDefault}
+        onUpdateAvatarUrl={(avatarUrl) => {
+          setProject((prev) => ({ ...prev, avatarUrl }));
+          showToast(
+            avatarUrl
+              ? 'Updated admin profile photo'
+              : 'Removed admin profile photo'
+          );
+        }}
         onExportJson={handleExportJson}
         onImportJson={handleImportJsonTrigger}
         onExportCsv={handleExportCsv}

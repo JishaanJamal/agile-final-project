@@ -16,8 +16,7 @@ import {
   SecurityCheckItem,
 } from '../types/agile';
 
-export const AVATAR_ASSET_PATH =
-  '/src/assets/images/assignee_avatar_portrait_1797093327410.jpg';
+export const AVATAR_ASSET_PATH = '/assets/aistudio/image_7436bd35.png';
 
 export const KANBAN_COLUMNS: ColumnMeta[] = [
   {

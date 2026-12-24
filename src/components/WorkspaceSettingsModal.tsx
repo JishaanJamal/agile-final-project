@@ -1,13 +1,50 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
+  Camera,
   Download,
   FileSpreadsheet,
+  Lock,
   Printer,
   RotateCcw,
+  Trash2,
+  Unlock,
   Upload,
   X,
 } from 'lucide-react';
+import { ADMIN_EMAIL, ADMIN_NAME } from '../data/markdownDocs';
 import { ProjectState } from '../types/agile';
+
+const ADMIN_SESSION_KEY = 'agile-admin-docs-unlocked-v1';
+
+async function resizeImageToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Could not read image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Invalid image file.'));
+      img.onload = () => {
+        const size = 256;
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          reject(new Error('Canvas unavailable.'));
+          return;
+        }
+        // Center-crop square
+        const minSide = Math.min(img.width, img.height);
+        const sx = (img.width - minSide) / 2;
+        const sy = (img.height - minSide) / 2;
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+        resolve(canvas.toDataURL('image/jpeg', 0.86));
+      };
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
 
 interface WorkspaceSettingsModalProps {
   isOpen: boolean;
@@ -25,6 +62,7 @@ interface WorkspaceSettingsModalProps {
     syncStoriesToNewValues: boolean;
   }) => void;
   onResetDefault: () => void;
+  onUpdateAvatarUrl?: (url: string) => void;
   onExportJson?: () => void;
   onImportJson?: () => void;
   onExportCsv?: () => void;
@@ -37,6 +75,7 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
   onClose,
   onSave,
   onResetDefault,
+  onUpdateAvatarUrl,
   onExportJson,
   onImportJson,
   onExportCsv,
@@ -51,6 +90,21 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
   const [durationDays, setDurationDays] = useState(project.sprint.durationDays);
   const [currentDay, setCurrentDay] = useState(project.sprint.currentDay);
   const [syncStoriesToNewValues, setSyncStoriesToNewValues] = useState(true);
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(ADMIN_SESSION_KEY) === ADMIN_EMAIL;
+    } catch {
+      return false;
+    }
+  });
+  const [adminEmailInput, setAdminEmailInput] = useState('');
+  const [adminError, setAdminError] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [project.avatarUrl]);
 
   useEffect(() => {
     if (isOpen) {
@@ -63,6 +117,15 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
       setDurationDays(project.sprint.durationDays);
       setCurrentDay(project.sprint.currentDay);
       setSyncStoriesToNewValues(true);
+      setAvatarError(false);
+      setAdminError(null);
+      try {
+        setAdminUnlocked(
+          sessionStorage.getItem(ADMIN_SESSION_KEY) === ADMIN_EMAIL
+        );
+      } catch {
+        setAdminUnlocked(false);
+      }
     }
   }, [isOpen, project]);
 
@@ -119,6 +182,161 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
         </div>
 
         <div className="p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+          {/* Admin-Only Profile Photo */}
+          {onUpdateAvatarUrl && (
+            <div className="rounded-lg border border-slate-200 bg-slate-50/80 p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-12 h-12 rounded-full overflow-hidden border border-slate-300 bg-slate-800 text-white flex items-center justify-center text-sm font-bold shrink-0">
+                    {!avatarError && project.avatarUrl ? (
+                      <img
+                        src={project.avatarUrl}
+                        alt={project.displayName}
+                        onError={() => setAvatarError(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span>
+                        {project.displayName
+                          .split(/\s+/)
+                          .map((p) => p[0])
+                          .join('')
+                          .slice(0, 2)
+                          .toUpperCase()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 flex items-center gap-1.5">
+                      <Camera className="w-3.5 h-3.5 text-blue-700" />
+                      Admin Profile Photo
+                    </div>
+                    <div className="text-[11px] text-slate-500 truncate">
+                      Only {ADMIN_NAME} ({ADMIN_EMAIL}) can update this picture.
+                    </div>
+                  </div>
+                </div>
+
+                {adminUnlocked && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdminUnlocked(false);
+                      setAdminEmailInput('');
+                      try {
+                        sessionStorage.removeItem(ADMIN_SESSION_KEY);
+                      } catch {
+                        // ignore
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 shrink-0"
+                  >
+                    <Lock className="w-3 h-3" />
+                    Lock
+                  </button>
+                )}
+              </div>
+
+              {adminUnlocked ? (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+                  <input
+                    ref={photoInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={async (e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      try {
+                        const dataUrl = await resizeImageToDataUrl(file);
+                        setAvatarError(false);
+                        setAdminError(null);
+                        onUpdateAvatarUrl(dataUrl);
+                      } catch (err) {
+                        setAdminError(
+                          err instanceof Error
+                            ? err.message
+                            : 'Failed to process image.'
+                        );
+                      } finally {
+                        if (photoInputRef.current)
+                          photoInputRef.current.value = '';
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-blue-700 hover:bg-blue-800 text-white text-xs font-semibold"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    Upload My Photo
+                  </button>
+                  {project.avatarUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAvatarError(false);
+                        onUpdateAvatarUrl('');
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-slate-200 bg-white text-slate-700 text-xs font-medium hover:bg-rose-50 hover:text-rose-700 hover:border-rose-200"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      Remove
+                    </button>
+                  )}
+                  <span className="text-[10.5px] text-slate-500">
+                    Auto-cropped to 256×256 &amp; shown in header, boards &amp; exports.
+                  </span>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-200/80">
+                  <input
+                    type="email"
+                    value={adminEmailInput}
+                    onChange={(e) => setAdminEmailInput(e.target.value)}
+                    placeholder="Verify admin email to unlock"
+                    aria-label="Verify admin email to change photo"
+                    className="flex-1 min-w-[180px] px-2.5 py-1.5 text-xs border border-slate-300 rounded-md bg-white focus:outline-none focus:border-blue-600"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (
+                        adminEmailInput.trim().toLowerCase() ===
+                        ADMIN_EMAIL.toLowerCase()
+                      ) {
+                        setAdminUnlocked(true);
+                        setAdminError(null);
+                        try {
+                          sessionStorage.setItem(ADMIN_SESSION_KEY, ADMIN_EMAIL);
+                        } catch {
+                          // ignore
+                        }
+                      } else {
+                        setAdminError(
+                          `Access denied. Only ${ADMIN_NAME} (${ADMIN_EMAIL}) can update the profile photo.`
+                        );
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold"
+                  >
+                    <Unlock className="w-3 h-3" />
+                    Unlock
+                  </button>
+                </div>
+              )}
+              {adminError && (
+                <div className="text-[11px] font-medium text-rose-600">
+                  {adminError}
+                </div>
+              )}
+              <div className="text-[10.5px] text-slate-400">
+                Note: Firebase Auth was declined, so this uses a browser-local admin lock.
+              </div>
+            </div>
+          )}
+
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-medium text-slate-700 mb-1.5">

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Check,
   Copy,
@@ -355,6 +355,11 @@ export const AdminDocsVaultView: React.FC<AdminDocsVaultViewProps> = ({
   });
   const [emailInput, setEmailInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
+  const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [project.avatarUrl]);
 
   const [docs, setDocs] = useState<MarkdownDocRecord[]>(loadDocs);
   const [selectedId, setSelectedId] = useState<string>(
@@ -548,8 +553,17 @@ export const AdminDocsVaultView: React.FC<AdminDocsVaultViewProps> = ({
       <div className="h-full overflow-auto bg-slate-50 flex items-center justify-center p-6">
         <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white shadow-sm p-6 space-y-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-lg bg-slate-900 text-white flex items-center justify-center shrink-0">
-              <Lock className="w-5 h-5" />
+            <div className="w-11 h-11 rounded-full overflow-hidden border-2 border-slate-200 bg-slate-900 text-white flex items-center justify-center shrink-0">
+              {!avatarError && project.avatarUrl ? (
+                <img
+                  src={project.avatarUrl}
+                  alt={ADMIN_NAME}
+                  onError={() => setAvatarError(true)}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <Lock className="w-5 h-5" />
+              )}
             </div>
             <div>
               <h1 className="text-base font-bold text-slate-900">
@@ -615,7 +629,15 @@ export const AdminDocsVaultView: React.FC<AdminDocsVaultViewProps> = ({
           <h1 className="text-sm font-bold text-slate-900 truncate">
             Admin Docs (`.md`) Vault
           </h1>
-          <span className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-semibold">
+          <span className="inline-flex items-center gap-1.5 pl-1 pr-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-[10.5px] font-semibold">
+            {!avatarError && project.avatarUrl && (
+              <img
+                src={project.avatarUrl}
+                alt={ADMIN_NAME}
+                onError={() => setAvatarError(true)}
+                className="w-4 h-4 rounded-full object-cover shrink-0"
+              />
+            )}
             Admin: {ADMIN_EMAIL}
           </span>
           <span className="font-mono text-[11px] text-slate-500">

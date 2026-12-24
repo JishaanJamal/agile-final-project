@@ -263,6 +263,7 @@ export type WorkspaceView =
   | 'triads'
   | 'product-roles'
   | 'dev-practices'
+  | 'safe'
   | 'audit'
   | 'admin-docs';
 

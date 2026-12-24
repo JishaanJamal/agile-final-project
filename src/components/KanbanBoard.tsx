@@ -213,6 +213,10 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
   const [avatarError, setAvatarError] = useState(false);
 
+  useEffect(() => {
+    setAvatarError(false);
+  }, [project.avatarUrl]);
+
   const activeExtraFilterCount =
     (labelFilter !== 'all' ? 1 : 0) +
     (epicFilter !== 'all' ? 1 : 0) +

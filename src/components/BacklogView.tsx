@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -60,6 +60,10 @@ export const BacklogView: React.FC<BacklogViewProps> = ({
   const [backlogExpanded, setBacklogExpanded] = useState(true);
   const [expandedEpicIds, setExpandedEpicIds] = useState<Record<string, boolean>>({});
   const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    setAvatarError(false);
+  }, [project.avatarUrl]);
 
   // Create epic inline state
   const [creatingEpic, setCreatingEpic] = useState(false);
