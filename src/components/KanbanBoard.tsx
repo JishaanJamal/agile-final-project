@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BarChart3,
@@ -210,8 +210,23 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const [draggedStoryId, setDraggedStoryId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<ColumnId | null>(null);
+  const [recentlyDroppedId, setRecentlyDroppedId] = useState<string | null>(
+    null
+  );
+  const [recentlyUpdatedCol, setRecentlyUpdatedCol] =
+    useState<ColumnId | null>(null);
+  const dragDepthRef = useRef<Partial<Record<ColumnId, number>>>({});
+  const dropTimerRef = useRef<number | null>(null);
+  const colPulseTimerRef = useRef<number | null>(null);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
   const [avatarError, setAvatarError] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (dropTimerRef.current) window.clearTimeout(dropTimerRef.current);
+      if (colPulseTimerRef.current) window.clearTimeout(colPulseTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     setAvatarError(false);
@@ -468,8 +483,17 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const handleDragStart = (e: React.DragEvent, storyId: string) => {
     setDraggedStoryId(storyId);
+    dragDepthRef.current = {};
     e.dataTransfer.setData('text/plain', storyId);
     e.dataTransfer.effectAllowed = 'move';
+  };
+
+  const handleDragEnter = (e: React.DragEvent, colId: ColumnId) => {
+    e.preventDefault();
+    dragDepthRef.current[colId] = (dragDepthRef.current[colId] ?? 0) + 1;
+    if (dragOverColumn !== colId) {
+      setDragOverColumn(colId);
+    }
   };
 
   const handleDragOver = (e: React.DragEvent, colId: ColumnId) => {
@@ -480,14 +504,45 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     }
   };
 
+  const handleDragLeave = (colId: ColumnId) => {
+    const next = Math.max(0, (dragDepthRef.current[colId] ?? 1) - 1);
+    dragDepthRef.current[colId] = next;
+    if (next === 0 && dragOverColumn === colId) {
+      setDragOverColumn(null);
+    }
+  };
+
+  const handleDragEnd = () => {
+    dragDepthRef.current = {};
+    setDraggedStoryId(null);
+    setDragOverColumn(null);
+  };
+
   const handleDrop = (e: React.DragEvent, colId: ColumnId) => {
     e.preventDefault();
     const storyId = e.dataTransfer.getData('text/plain') || draggedStoryId;
-    if (storyId) {
-      onMoveStory(storyId, colId);
-    }
+    dragDepthRef.current = {};
     setDraggedStoryId(null);
     setDragOverColumn(null);
+    if (!storyId) return;
+
+    const existing = project.stories.find((s) => s.id === storyId);
+    const movedAcrossColumns = existing && existing.column !== colId;
+    onMoveStory(storyId, colId);
+
+    setRecentlyDroppedId(storyId);
+    if (dropTimerRef.current) window.clearTimeout(dropTimerRef.current);
+    dropTimerRef.current = window.setTimeout(() => {
+      setRecentlyDroppedId(null);
+    }, 620);
+
+    if (movedAcrossColumns) {
+      setRecentlyUpdatedCol(colId);
+      if (colPulseTimerRef.current) window.clearTimeout(colPulseTimerRef.current);
+      colPulseTimerRef.current = window.setTimeout(() => {
+        setRecentlyUpdatedCol(null);
+      }, 480);
+    }
   };
 
   const getInitials = (name: string) => {
@@ -1468,6 +1523,12 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                       hasWipLimit && totalColCount === (wipLimit as number);
 
                     const isDropTarget = dragOverColumn === col.id;
+                    const draggedStory = draggedStoryId
+                      ? project.stories.find((s) => s.id === draggedStoryId)
+                      : undefined;
+                    const isActiveDropColumn =
+                      isDropTarget && draggedStory?.column !== col.id;
+                    const isPulsingColumn = recentlyUpdatedCol === col.id;
                     const highlightColumnForTask6Or8 =
                       activeLens === 'task-2' ||
                       ((activeLens === 'task-6' || activeLens === 'task-8') &&
@@ -1476,19 +1537,22 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                     return (
                       <section
                         key={col.id}
+                        onDragEnter={(e) => handleDragEnter(e, col.id)}
                         onDragOver={(e) => handleDragOver(e, col.id)}
-                        onDragLeave={() => setDragOverColumn(null)}
+                        onDragLeave={() => handleDragLeave(col.id)}
                         onDrop={(e) => handleDrop(e, col.id)}
                         aria-label={col.title}
-                        className={`flex flex-col rounded-lg border transition-colors min-w-0 ${
+                        className={`kanban-column flex flex-col rounded-lg border min-w-0 ${
+                          isActiveDropColumn ? 'kanban-column-active' : ''
+                        } ${isPulsingColumn ? 'kanban-column-pulse' : ''} ${
                           isOverWip
                             ? boardDarkMode
                               ? 'bg-rose-950/25 border-rose-500 ring-1 ring-rose-500/40'
                               : 'bg-rose-50/40 border-rose-400 ring-1 ring-rose-400/40'
-                            : isDropTarget
+                            : isActiveDropColumn
                               ? boardDarkMode
                                 ? 'bg-blue-950/40 border-blue-500'
-                                : 'bg-blue-50/60 border-blue-400'
+                                : 'bg-blue-50/75 border-blue-500'
                               : highlightColumnForTask6Or8
                                 ? boardDarkMode
                                   ? 'bg-[#161A1D] border-blue-500 ring-1 ring-blue-500/40'
@@ -1727,10 +1791,15 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                   onDragStart={(e) =>
                                     handleDragStart(e, story.id)
                                   }
+                                  onDragEnd={handleDragEnd}
                                   onClick={() => onSelectStory(story)}
-                                  className={`group rounded-md border p-2.5 transition-all cursor-pointer select-none ${cardSurface} ${
+                                  className={`kanban-card group rounded-md border p-2.5 cursor-grab active:cursor-grabbing select-none ${cardSurface} ${
                                     draggedStoryId === story.id
-                                      ? 'opacity-50'
+                                      ? 'kanban-card-dragging'
+                                      : ''
+                                  } ${
+                                    recentlyDroppedId === story.id
+                                      ? 'kanban-card-dropped'
                                       : ''
                                   } ${
                                     highlightCard
@@ -1979,6 +2048,17 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                 </article>
                               );
                             })
+                          )}
+                          {isActiveDropColumn && (
+                            <div
+                              className={`kanban-drop-placeholder rounded-md border-2 border-dashed px-3 py-3 text-center text-[11px] font-semibold ${
+                                boardDarkMode
+                                  ? 'border-blue-400/70 bg-blue-950/50 text-blue-300'
+                                  : 'border-blue-400 bg-blue-50/90 text-blue-700'
+                              }`}
+                            >
+                              Drop to move to {col.title}
+                            </div>
                           )}
                         </div>
                         {!screenshotMode && (
