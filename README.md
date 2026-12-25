@@ -2,9 +2,9 @@
 
 **Admin & Owner:** Jamal Ahmed (`jamal.ahmed2@gmail.com`)  
 **Repository:** `jamal-ahmed/agile-final-project`  
-**Stack:** React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · Firebase Auth & Firestore (Admin Docs Vault)
+**Stack:** React 19 · TypeScript · Vite 8 · Tailwind CSS v4 · `jspdf` · `lucide-react` · Browser `localStorage` Persistence
 
-An end-to-end Agile, Scrum, Kanban, Product Management, and Jira Software workspace featuring a 5-column Kanban board, full Jira Software & Product Discovery suite, Sprint Analytics (Velocity Trends, Cumulative Flow Diagram, Day-by-Day Sprint Replay Simulator), Confluence Whiteboard, Sprint Planning & Retrospective tools, PM vs PO & History timeline, Dev Practices, 9-Task Submission Audit, JSON/CSV/PDF exports, dark mode, ⌘K command palette, and an admin-only Markdown Documentation Vault.
+An end-to-end Agile, Scrum, Kanban, SAFe 6.0, Product Management, Compliance, and Jira Software workspace featuring a 5-column Kanban board with smooth drag-and-drop spring physics and a live sprint countdown widget, full Jira Software & Product Discovery suite (including Goals/OKRs, Workflow Editor, Time Tracking, Audit Log, and Simulated Webhook Triggers for Slack & Email), SAFe PI Planning & Enterprise Suite (ROAM register, 5×5 Qualitative Risk Matrix, Program Board, PI Objectives, WSJF, Portfolio Kanban), Sprint Analytics with predictive Monte Carlo velocity forecasting, one-click Executive Summary PDF export, DPDP & International Security Compliance Hub, dark mode, ⌘K command palette, and an admin-only Markdown Documentation Vault.
 
 ---
 
@@ -18,7 +18,7 @@ Download all project files, install dependencies, and start the app locally:
 git clone https://github.com/jamal-ahmed/agile-final-project.git && cd agile-final-project && npm install && npm run dev
 ```
 
-Download **only the Markdown (`.md`) documentation bundle** into a `agile-docs/` folder on macOS / Linux:
+Download **only the Markdown (`.md`) documentation bundle** into an `agile-docs/` folder on macOS / Linux:
 
 ```bash
 mkdir -p agile-docs/docs agile-docs/.github/ISSUE_TEMPLATE && BASE="https://raw.githubusercontent.com/jamal-ahmed/agile-final-project/main" && for f in README.md .github/ISSUE_TEMPLATE/user-story.md docs/ARCHITECTURE.md docs/JIRA_SOFTWARE_GUIDE.md docs/AGILE_WORKFLOW.md docs/PRODUCT_MANAGEMENT.md docs/API_AND_DATA_MODEL.md docs/SECURITY.md docs/CONTRIBUTING.md docs/CHANGELOG.md docs/SETUP_AND_DOWNLOAD.md; do curl -fsSL "$BASE/$f" -o "agile-docs/$f"; done && ls -la agile-docs agile-docs/docs
@@ -38,7 +38,7 @@ Download **only the Markdown (`.md`) documentation bundle** into an `agile-docs`
 $base="https://raw.githubusercontent.com/jamal-ahmed/agile-final-project/main"; @("README.md",".github/ISSUE_TEMPLATE/user-story.md","docs/ARCHITECTURE.md","docs/JIRA_SOFTWARE_GUIDE.md","docs/AGILE_WORKFLOW.md","docs/PRODUCT_MANAGEMENT.md","docs/API_AND_DATA_MODEL.md","docs/SECURITY.md","docs/CONTRIBUTING.md","docs/CHANGELOG.md","docs/SETUP_AND_DOWNLOAD.md") | ForEach-Object { $dest="agile-docs\$_"; New-Item -ItemType Directory -Force -Path (Split-Path $dest) | Out-Null; Invoke-WebRequest -Uri "$base/$_" -OutFile $dest }; Get-ChildItem -Recurse agile-docs -Filter *.md
 ```
 
-> **Note:** For downloading directly as a `.zip` or individual `.md` files without Git/GitHub, see [`docs/SETUP_AND_DOWNLOAD.md`](./docs/SETUP_AND_DOWNLOAD.md). Inside the app, Admin **Jamal Ahmed** can also click **Download Bundle** inside **Admin Docs (`.md`)** to export every live document at once.
+> **Note:** For downloading directly as a `.zip`, self-extracting script, or individual `.md` files without Git/GitHub, see [`docs/SETUP_AND_DOWNLOAD.md`](./docs/SETUP_AND_DOWNLOAD.md). Inside the app, Admin **Jamal Ahmed** can also export every live document at once inside **Admin Docs (`.md`)**.
 
 ---
 
@@ -46,45 +46,56 @@ $base="https://raw.githubusercontent.com/jamal-ahmed/agile-final-project/main"; 
 
 | File | Description |
 | :--- | :--- |
-| [`README.md`](./README.md) | Master overview, feature summary, and macOS/Windows one-command downloads |
+| [`README.md`](./README.md) | Master overview, complete feature catalog, and macOS/Windows one-command downloads |
 | [`.github/ISSUE_TEMPLATE/user-story.md`](./.github/ISSUE_TEMPLATE/user-story.md) | Standardized Gherkin user-story issue template (Task 3) |
-| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Frontend architecture, view routing, state persistence, dark mode, and ⌘K palette |
-| [`docs/JIRA_SOFTWARE_GUIDE.md`](./docs/JIRA_SOFTWARE_GUIDE.md) | Complete Jira Software & Product Discovery suite guide |
-| [`docs/AGILE_WORKFLOW.md`](./docs/AGILE_WORKFLOW.md) | 5-column Kanban flow, WIP limits, Burndown, Sprint Analytics, Velocity & CFD |
-| [`docs/PRODUCT_MANAGEMENT.md`](./docs/PRODUCT_MANAGEMENT.md) | PM vs PO, 1931–2001 History, Product Triads, First-Week Interview, PoC/Prototype/MVP/MMP |
-| [`docs/API_AND_DATA_MODEL.md`](./docs/API_AND_DATA_MODEL.md) | TypeScript schemas, Firestore security blueprint, and backup JSON format |
-| [`docs/SECURITY.md`](./docs/SECURITY.md) | Admin-only access control policy for `jamal.ahmed2@gmail.com` |
-| [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md) | Engineering standards, local verification, and PR checklist |
-| [`docs/CHANGELOG.md`](./docs/CHANGELOG.md) | Release history and feature changelog |
+| [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) | Frontend architecture, modules, security utilities, PDF engine, and animations |
+| [`docs/JIRA_SOFTWARE_GUIDE.md`](./docs/JIRA_SOFTWARE_GUIDE.md) | Complete Jira Software, Pro Modules, Product Discovery & Webhook Simulator guide |
+| [`docs/AGILE_WORKFLOW.md`](./docs/AGILE_WORKFLOW.md) | Kanban drag-and-drop physics, live countdown, Burndown, Velocity, CFD & Monte Carlo |
+| [`docs/PRODUCT_MANAGEMENT.md`](./docs/PRODUCT_MANAGEMENT.md) | SAFe 6.0 PI Planning, 5×5 Risk Matrix, WSJF, PM vs PO, History & Product Triads |
+| [`docs/API_AND_DATA_MODEL.md`](./docs/API_AND_DATA_MODEL.md) | TypeScript schemas, `localStorage` keys, webhook payloads & JSON backup format |
+| [`docs/SECURITY.md`](./docs/SECURITY.md) | Hardening controls, tamper-evident Audit Log, DPDP & International Security Acts |
+| [`docs/CONTRIBUTING.md`](./docs/CONTRIBUTING.md) | Engineering standards, security checklist, local verification, and PR workflow |
+| [`docs/CHANGELOG.md`](./docs/CHANGELOG.md) | Complete chronological release history and feature changelog |
 | [`docs/SETUP_AND_DOWNLOAD.md`](./docs/SETUP_AND_DOWNLOAD.md) | Step-by-step macOS, Linux, and Windows setup and download commands |
 
 ---
 
-## Key Features
+## Complete Feature Catalog
 
 ### Workspace & Delivery
-- **Jira Software Suite**: Full Jira top bar, app switcher, Discovery (`All ideas`, `Impact assessment`, `Roadmap`, `Impact vs Effort`, `Timeline roadmap`, `Idea intake`, `Opportunity tree`, `Archive`, custom views), Planning (`Summary`, `Backlog`, `Sprint Planning`, `Board`, `List` with inline edits & bulk actions, `Calendar`, `Reports`, `Burndown & Velocity`, `Sprint Analytics`), Issues & Work (`Issues`, `Forms`, `Components`), Development & Ops (`Code`, `Security`, `Releases`, `Deployments`, `Incidents & On-call`, live `Automation`), and Knowledge & Admin (`Project pages`, `People & Teams`, `Apps`, `Project settings`).
-- **Kanban Board**: Compact above-the-fold 5-column board (`Product Backlog`, `Sprint Backlog`, `In Progress`, `Review/QA`, `Done`) with drag-and-drop, WIP limits, audit lenses, and PNG/JPEG exports.
-- **Sprint Analytics**: Interactive **Velocity Trends** (committed vs completed, rolling 3-sprint average, editable historical sprints), **Cumulative Flow Diagram** (stacked area, points/issues toggle, forecast shading, stage isolation), **Cycle & WIP** health, and a day-by-day **Sprint Replay Simulator**.
+- **Jira Software Suite**: Full Jira top bar, app switcher, Discovery (`All ideas`, `Impact assessment`, `Roadmap`, `Impact vs Effort`, `Timeline roadmap`, `Idea intake`, `Opportunity tree`, `Archive`, custom views), Planning (`Summary`, `Backlog`, `Sprint Planning`, `Board`, `List` with inline edits & bulk actions, `Calendar`, `Reports`, `Burndown & Velocity`, `Sprint Analytics`), Issues & Work (`Issues`, `Forms`, `Components`), Development & Ops (`Code`, `Security`, `Releases`, `Deployments`, `Incidents & On-call`, live `Automation` + **Webhooks & Notify** simulator), Pro Modules (**Goals & OKRs**, **Workflow Editor**, **Time Tracking & Worklogs**, **Hash-Chained Audit Log**), and Knowledge & Admin (`Project pages`, `People & Teams`, `Apps`, `Project settings`).
+- **Kanban Board**: Compact above-the-fold 5-column board (`Product Backlog`, `Sprint Backlog`, `In Progress`, `Review/QA`, `Done`) with:
+  - **Smooth Drag-and-Drop Spring Physics**: GPU-accelerated lift/tilt, flicker-free drag depth highlighting, animated cross-column drop placeholder, spring settle on drop, column landing pulse, and `prefers-reduced-motion` support.
+  - **Live Sprint Time Remaining Countdown Widget**: 1-second ticking header timer with urgency color coding (green/amber/red), progress underline, segmented Days/Hrs/Min/Sec popover, **Day Pace** vs **End Date** toggle, Pause/Resume, and quick link to edit sprint dates.
+  - WIP limits, swimlanes, custom tag colors, audit lenses, and PNG/JPEG exports.
+- **Sprint Analytics & Forecasting**: Interactive **Velocity Trends**, **Cumulative Flow Diagram (CFD)**, **Cycle & WIP** health, day-by-day **Sprint Replay Simulator**, and **Predictive Monte Carlo Velocity Forecast** (1,000–10,000 seeded trials, P50/P70/P85/P95 cards, SVG histogram + cumulative S-curve, scope presets, scope-creep slider, recency weighting, and deadline odds checker).
 - **Issue Template Validator**: Live Gherkin validation for `.github/ISSUE_TEMPLATE/user-story.md`.
-- **Burndown Chart**: Ideal vs actual remaining story points with sprint day control and historical velocity table.
+- **Burndown Chart**: Ideal vs actual remaining story points, target & linear forecast trajectories, milestones, sprint day control, and PNG/JPEG export.
 
-### Agile Ceremonies & Product Strategy
-- **Confluence Dashboard**: Collaborative whiteboard sticky notes with stamps, locking, and Kanban sync.
-- **Sprint Planning & Retrospective**: Inputs/Loop/Outputs planning checklist and Start/Stop/Continue retrospective board with voting.
+### Agile Ceremonies
+- **Confluence Dashboard**: Collaborative whiteboard sticky notes with stamps, locking, duplication, and Kanban sync.
+- **Sprint Planning & Retrospective**: Inputs/Loop/Outputs planning checklist and Start/Stop/Continue retrospective board with voting and action owners.
 - **Team Phases**: Tuckman's Forming, Storming, Norming, Performing interactive cycle.
+
+### Product & Strategy (Including SAFe 6.0)
+- **SAFe PI Planning & Enterprise Suite**: Complete interactive SAFe PI Planning guide and reference poster (`/assets/aistudio/image_91d9cb09.png`), Portfolio/ART/Team levels, RTE role matrix, Pre-PI checklist, Day 1 & Day 2 agendas, live **ROAM Risk Register**, **1–5 Confidence Vote**, **Qualitative 5×5 Risk Assessment Matrix** (Likelihood × Impact heat map synced with ROAM), **Program Board**, **PI Objectives & ART Predictability Measure**, **WSJF Prioritizer**, and **Portfolio Kanban**.
 - **Product Triads**: Make, Sell, and Operate cross-functional model.
 - **PM vs PO & History**: Role comparison matrix, 1931–2001 history timeline, First-Week PM Interview responses, and **Proof of Concept vs Prototype vs MVP vs MMP** comparison.
 - **Dev Practices**: Agile, DevOps, CI/CD, and Microservices overview.
 
-### Admin-Only Markdown Docs Vault
-- **Admin Lock:** Viewing, creating, editing, removing, and downloading managed `.md` documents in the **Admin Docs (`.md`)** tab is restricted to **`jamal.ahmed2@gmail.com`** via a browser-local admin lock (Firebase setup was declined; enable Firebase Auth + Firestore Security Rules later for server-verified enforcement).
+### Quality, Security, Compliance & Documentation
+- **Submission Audit**: Automated 9-task / 20-point rubric auditor with PNG/JPEG proof tracking.
+- **Privacy & Security Acts Hub**: Operational compliance tracker covering **DPDP Act 2023 (India)**, **GDPR**, **UK GDPR**, **CCPA/CPRA**, **ISO/IEC 27001:2022 & 27701**, **SOC 2 Type II**, **NIST CSF 2.0**, **HIPAA**, **PDPA / PIPEDA / LGPD**, and **PCI DSS v4.0** — plus DSAR & Grievance Register, Breach Tracker, DPO contact card, live browser storage inventory, JSON portability export, and two-step erasure reset.
+- **Hardened Client Security**: CSP/Referrer/`nosniff` headers, prototype-pollution stripping, strict URL & raster image validation (max 5 MB), formula-safe CSV export, sandboxed print `<iframe>`, 30-minute idle-timeout admin session, and tamper-evident hash-chained Audit Log.
+- **Admin Profile Photo (Everywhere)**: Admin-only avatar management displaying Jamal Ahmed's profile photo (`/assets/aistudio/image_7436bd35.png`) consistently across the header, board, backlog, roadmap, settings, admin vault, and burndown screenshot exports.
+- **Admin-Only Markdown Docs Vault**: Managing all `.md` files in-app with pure-JSX preview (zero raw HTML injection), live editing, custom docs, and macOS/Windows download scripts locked to `jamal.ahmed2@gmail.com`.
 
-### Productivity & Exports
+### Productivity & One-Click Executive Exports
+- **One-Click Executive Summary PDF (`Exec PDF`)**: Generates and immediately downloads a crisp 2-page vector PDF (`jspdf`) consolidating sprint KPIs, OKR goals, SAFe PI objectives, vector burndown chart & forecast, historical predictability, 5×5 risk heat matrix, prioritized ROAM register, open security/incidents/blockers, and board flow distribution. Available from the global top bar, Workspace Settings, and `⌘K` Command Palette.
 - **Grouped Collapsible Sidebar + Icon-Only Rail**
-- **Global `⌘K` / `Ctrl+K` Command Palette** (jump to views, Jira tools, stories, ideas, and actions)
+- **Global `⌘K` / `Ctrl+K` Command Palette**
 - **Light / Dark Mode Toggle**
-- **JSON Backup & Restore**, **CSV Story Export**, and **Printable Executive Project Report (PDF)**
+- **JSON Backup & Restore**, **Formula-Safe CSV Export**, and **Printable Executive Project Report**
 
 ---
 

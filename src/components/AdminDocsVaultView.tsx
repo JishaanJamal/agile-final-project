@@ -38,14 +38,31 @@ import {
 } from '../utils/security';
 
 const DOCS_STORAGE_KEY = 'agile-admin-markdown-docs-v1';
+const DOCS_VERSION_KEY = 'agile-admin-markdown-docs-version';
+const DOCS_BUNDLE_VERSION = '2026-12-25-exec-pdf-sync';
 
 function loadDocs(): MarkdownDocRecord[] {
   try {
     const raw = localStorage.getItem(DOCS_STORAGE_KEY);
-    if (!raw) return DEFAULT_MARKDOWN_DOCS.map((d) => ({ ...d }));
+    const savedVersion = localStorage.getItem(DOCS_VERSION_KEY);
+    if (!raw) {
+      localStorage.setItem(DOCS_VERSION_KEY, DOCS_BUNDLE_VERSION);
+      return DEFAULT_MARKDOWN_DOCS.map((d) => ({ ...d }));
+    }
     const parsed = JSON.parse(raw) as MarkdownDocRecord[];
     if (!Array.isArray(parsed) || parsed.length === 0) {
+      localStorage.setItem(DOCS_VERSION_KEY, DOCS_BUNDLE_VERSION);
       return DEFAULT_MARKDOWN_DOCS.map((d) => ({ ...d }));
+    }
+    if (savedVersion !== DOCS_BUNDLE_VERSION) {
+      const customDocs = parsed.filter((d) => d.category === 'Custom');
+      const merged = [
+        ...DEFAULT_MARKDOWN_DOCS.map((d) => ({ ...d })),
+        ...customDocs,
+      ];
+      localStorage.setItem(DOCS_STORAGE_KEY, JSON.stringify(merged));
+      localStorage.setItem(DOCS_VERSION_KEY, DOCS_BUNDLE_VERSION);
+      return merged;
     }
     return parsed;
   } catch {

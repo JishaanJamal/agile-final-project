@@ -67,15 +67,21 @@ Invoke-WebRequest -Uri "https://github.com/jamal-ahmed/agile-final-project/archi
 
 ## Option D: Export Inside the App (Admin Only)
 
-Sign in with Google as **`jamal.ahmed2@gmail.com`**, open **Admin Docs (`.md`)**, and use:
+Unlock **Admin Docs (`.md`)** as **`jamal.ahmed2@gmail.com`** (local admin lock with 30-minute idle timeout), then use:
 - **Download `.md`** for any individual document
-- **Download All `.md` Bundle** to save all files as a single combined Markdown bundle or JSON archive
+- **Self-Extracting Mac (`.sh`) / Windows (`.ps1`) Script** to recreate all live `.md` files offline without Git or GitHub
+- **Reset to Built-In Docs** if you want to pull the latest bundled Markdown updates from the repository
+
+## Option E: One-Click Executive Summary PDF
+
+Click **Exec PDF** in the top navigation bar (or inside **Workspace Settings** / `⌘K` Command Palette) to instantly download a consolidated 2-page executive PDF containing sprint goals, PI objectives, burndown metrics & vector chart, 5×5 risk matrix, ROAM register, and security/blocker posture.
 
 ## Troubleshooting
 
 - **`port 3000 already in use`:** Stop the existing process or run `npm run dev -- --port 3001`.
 - **PowerShell execution policy error:** Run commands directly in a standard PowerShell prompt (the one-liners above do not require changing `ExecutionPolicy`).
-- **404 on `raw.githubusercontent.com`:** If your GitHub repository is private or on a different branch name (e.g., `master`), replace `main` with your default branch or use **Option A** with your authenticated Git client.
+- **404 on `raw.githubusercontent.com`:** If your GitHub repository is private or on a different branch name (e.g., `master`), replace `main` with your default branch or use **Option A** / **Option D**.
+- **Outdated docs in Admin Vault:** Click **Sync Built-In Docs** / reset in **Admin Docs (`.md`)** to refresh cached `.md` files stored in `localStorage`.
 
 ---
 

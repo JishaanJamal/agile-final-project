@@ -1,25 +1,54 @@
-# Security & Admin Access Policy
+# Security, Privacy & Compliance Policy
 
-## Designated Administrator
+## Designated Administrator & DPO
 
-Only **Jamal Ahmed** (`jamal.ahmed2@gmail.com`) is designated to view, create, edit, remove, and export managed Markdown (`.md`) documents inside the **Admin Docs (`.md`)** vault.
+- **Administrator / Data Protection Officer (DPO):** **Jamal Ahmed** (`jamal.ahmed2@gmail.com`)
+- Only the designated administrator may unlock editing, avatar updates, and managed `.md` document exports inside **Admin Docs (`.md`)** and **Workspace Settings**.
 
-## Current Enforcement Mode
+## Application Security Hardening (`src/utils/security.ts` & `index.html`)
 
-Because Firebase setup was declined for this workspace, the in-app **Admin Docs (`.md`)** vault currently operates with a **browser-local admin lock** persisted in `sessionStorage` / `localStorage`.
+| Control | Implementation |
+| :--- | :--- |
+| **HTTP / Meta Security Headers** | `Content-Security-Policy`, `Referrer-Policy`, and `X-Content-Type-Options: nosniff` meta tags in `index.html` |
+| **Prototype-Pollution Defense** | `stripDangerousKeys()` & `safeJsonParse()` strip `__proto__`, `constructor`, and `prototype` keys on every parsed JSON payload |
+| **XSS & Safe Rendering** | Zero `dangerouslySetInnerHTML` / `innerHTML` / `eval`; Markdown vault renders strictly via pure React JSX |
+| **URL & Image Sanitization** | `sanitizeExternalUrl()` and `sanitizeImageUrl()` block `javascript:` and unsafe SVG data URIs |
+| **Upload Validation** | `validateImageUpload()` restricts Admin avatar uploads to raster PNG/JPG/WebP/GIF images (max 5 MB) |
+| **Formula-Safe CSV Export** | `neutralizeCsvCell()` prefixes leading `=`, `+`, `-`, `@` characters to block spreadsheet formula injection |
+| **Safe Filenames & Backups** | `sanitizeFilename()` cleans download names; JSON restore enforces a 5 MB cap and structural schema validation |
+| **Sandboxed Print Preview** | `printFullProjectReport()` renders HTML inside a sandboxed `<iframe>` (`allow-same-origin allow-modals`) with full entity escaping |
+| **Webhook SSRF Validation** | `JiraWebhookSimulator.tsx` validates HTTPS target formats and simulates `X-Hub-Signature-256` payloads locally |
+| **Admin Session Timeout** | 30-minute sliding idle-timeout helpers (`isAdminSessionActive`, `unlockAdminSession`, `lockAdminSession`) |
+| **Tamper-Evident Audit Log** | Client-side hash-chained log (`appendAuditEvent`, `verifyAuditChain`, `resetAuditLog`) records exports, PDF downloads, backup validations, and admin actions |
 
-> **Important Security Note:** A browser-local gate is convenient for single-user workflows and accidental-edit prevention, but it is **not** a substitute for server-verified authentication when sharing a public deployment. To enforce cryptographically verified access control, enable **Firebase Authentication (Google Sign-In)** and **Cloud Firestore Security Rules** restricting `/adminDocs/{docId}` to `request.auth.token.email_verified == true && request.auth.token.email == 'jamal.ahmed2@gmail.com'`.
+## DPDP Act 2023 & International Security Frameworks
 
-## Data Hygiene
+Managed interactively inside **Quality & Submission → Privacy & Acts** (`src/components/PrivacyComplianceView.tsx`):
 
-- **No hardcoded secrets** or private API keys are stored in source code or `.md` files.
-- **No raw HTML injection:** Markdown previews render strictly via React JSX without `dangerouslySetInnerHTML`.
-- **Safe exports:** Printable PDF reports and CSV exports escape HTML entities and CSV delimiters.
-- **Backup validation:** JSON restore checks structural integrity (`stories` array and `sprint` object) before updating state.
+- **India — DPDP Act 2023** (Digital Personal Data Protection Act: notice, consent, data principal rights, breach intimation, grievance redressal)
+- **EU — GDPR** & **UK GDPR** (lawful basis, Articles 15–22 rights, 72-hour breach reporting)
+- **US (California) — CCPA / CPRA** (right to know, delete, correct, opt-out)
+- **ISO/IEC 27001:2022 & ISO/IEC 27701** (ISMS & PIMS controls)
+- **SOC 2 Type II** (Security, Availability, Processing Integrity, Confidentiality, Privacy)
+- **NIST Cybersecurity Framework (CSF) 2.0** (Govern, Identify, Protect, Detect, Respond, Recover)
+- **HIPAA** (administrative, physical, technical safeguards awareness)
+- **APAC / Americas — PDPA (Singapore), PIPEDA (Canada), LGPD (Brazil)**
+- **PCI DSS v4.0** (payment card data governance checklist)
+
+### Built-In Privacy Operations
+- **DSAR & Grievance Register** (log, track, and resolve Data Subject Access Requests)
+- **Personal Data Breach Tracker** (severity, containment, notification status)
+- **Live Browser Storage Inventory** (transparent audit of all local keys & byte sizes)
+- **JSON Data Portability Export** (download a full snapshot of browser-stored data)
+- **Two-Step Erasure Reset** (right-to-erasure wipe with explicit confirmation)
+
+## Current Persistence & Access Notice
+
+Because **Firebase setup was declined** for this workspace, persistence and the admin gate run locally in the browser (`localStorage` / `sessionStorage`). This protects against accidental edits and supports offline/single-user workflows, but is **not** a substitute for server-verified authentication on a multi-user public deployment. To enforce server-side authentication later, integrate verified IdP auth (e.g., OIDC / Firebase Auth) and backend authorization rules.
 
 ## Contact
 
-For access or security inquiries, contact **Jamal Ahmed** at `jamal.ahmed2@gmail.com`.
+For access, privacy, or security inquiries, contact **Jamal Ahmed** at `jamal.ahmed2@gmail.com`.
 
 ---
 

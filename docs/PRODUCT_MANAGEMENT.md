@@ -1,6 +1,26 @@
-# Product Management Framework & History
+# Product Management, SAFe 6.0 & History
 
-This document summarizes the Product Management views built into `agile-final-project`.
+This document summarizes the Product Management, Strategy, and **SAFe 6.0 PI Planning** views built into `agile-final-project`.
+
+## SAFe 6.0 PI Planning & Enterprise Suite
+
+Located under **Product & Strategy → SAFe PI Planning** (`src/components/SafePiPlanningView.tsx`):
+
+- **Reference Cheat Sheet & Poster:** Interactive reproduction of the SAFe PI Planning Cheat Sheet alongside the embedded poster (`/assets/aistudio/image_91d9cb09.png`).
+- **Levels & RTE Roles:** Portfolio Level (LPM, Epic Owners, Business Owners), Program Level / ART (RTE, PM, System Architect), and Team Level (Agile Teams), plus RTE responsibilities across *Before PI*, *During PI*, *After PI*, and *End of PI*.
+- **Pre-PI Readiness Checklist:** Interactive readiness checklist tracked live and included in the **Executive Summary PDF**.
+- **2-Day PI Planning Event Agenda:** Structured Day 1 (*Align*) and Day 2 (*Commit*) schedules.
+- **ROAM Risk Register:** Live risk log categorized as **R**esolved, **O**wned, **A**ccepted, or **M**itigated, with owner tracking and severity scoring.
+- **Qualitative 5×5 Risk Assessment Matrix (`SafeRiskMatrix.tsx`):**
+  - Likelihood (1 Rare → 5 Almost Certain) × Impact (1 Minimal → 5 Severe) heat map synced live with the ROAM register.
+  - Score bands: **Low** (1–4), **Medium** (5–9), **High** (10–15), **Critical** (16–25).
+  - Supports inline re-scoring, clicking any cell to add a risk at that exact `L×I` score, live active exposure score total, and **Hide Resolved (`R`)** toggle.
+- **1–5 Confidence Vote:** Team fist-of-five confidence voting with live weighted average.
+- **Enterprise Modules (`SafeEnterpriseModules.tsx`):**
+  - **Program Board** — Cross-team feature delivery & dependencies across PI iterations.
+  - **PI Objectives & ART Predictability** — Committed vs uncommitted team objectives with live `Actual / Plan` predictability percentage (consolidated into the **Executive Summary PDF**).
+  - **WSJF Prioritizer** — Weighted Shortest Job First calculator (`Cost of Delay / Job Size`).
+  - **Portfolio Kanban** — Funnel, Reviewing, Analyzing, Portfolio Backlog, Implementing, and Done stages for strategic Epics.
 
 ## Product Manager vs. Product Owner
 
