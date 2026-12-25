@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   Compass,
   FileCode2,
+  FileDown,
   Kanban,
   Layers,
   LayoutGrid,
@@ -97,6 +98,7 @@ import {
   exportBurndownScreenshot,
   exportKanbanBoardScreenshot,
 } from './utils/exportScreenshots';
+import { downloadExecutiveSummaryPdf } from './utils/executivePdf';
 import {
   downloadProjectJson,
   downloadStoriesCsv,
@@ -590,6 +592,15 @@ export default function App() {
   const handlePrintReport = () => {
     printFullProjectReport(project, audit);
     showToast('Opened printable executive report');
+  };
+
+  const handleDownloadExecutivePdf = () => {
+    try {
+      const filename = downloadExecutiveSummaryPdf(project, audit);
+      showToast(`Downloaded ${filename}`);
+    } catch {
+      showToast('Could not generate executive PDF report');
+    }
   };
 
   const handleNavigateJiraSection = (section: string) => {
@@ -1450,6 +1461,16 @@ export default function App() {
               </button>
               <button
                 type="button"
+                onClick={handleDownloadExecutivePdf}
+                title="Download one-click executive summary PDF (goals, burndown & risks)"
+                aria-label="Download executive summary PDF"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 transition-colors whitespace-nowrap shrink-0"
+              >
+                <FileDown className="w-3.5 h-3.5" />
+                <span className="hidden lg:inline">Exec PDF</span>
+              </button>
+              <button
+                type="button"
                 onClick={handlePrintReport}
                 title="Print executive project report"
                 aria-label="Print executive project report"
@@ -2244,6 +2265,7 @@ export default function App() {
         onImportJson={handleImportJsonTrigger}
         onExportCsv={handleExportCsv}
         onPrintReport={handlePrintReport}
+        onDownloadExecutivePdf={handleDownloadExecutivePdf}
       />
 
       {/* Hidden JSON Backup Import Input */}
@@ -2274,6 +2296,7 @@ export default function App() {
         onImportJson={handleImportJsonTrigger}
         onExportCsv={handleExportCsv}
         onPrintReport={handlePrintReport}
+        onDownloadExecutivePdf={handleDownloadExecutivePdf}
         onOpenSettings={() => setSettingsOpen(true)}
       />
 

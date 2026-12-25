@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   Download,
+  FileDown,
   FileSpreadsheet,
   Lock,
   Printer,
@@ -74,6 +75,7 @@ interface WorkspaceSettingsModalProps {
   onImportJson?: () => void;
   onExportCsv?: () => void;
   onPrintReport?: () => void;
+  onDownloadExecutivePdf?: () => void;
 }
 
 export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
@@ -87,6 +89,7 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
   onImportJson,
   onExportCsv,
   onPrintReport,
+  onDownloadExecutivePdf,
 }) => {
   const [displayName, setDisplayName] = useState(project.displayName);
   const [githubUsername, setGithubUsername] = useState(project.githubUsername);
@@ -458,11 +461,21 @@ export const WorkspaceSettingsModal: React.FC<WorkspaceSettingsModalProps> = ({
             </span>
           </label>
 
-          {(onExportJson || onImportJson || onExportCsv || onPrintReport) && (
+          {(onExportJson || onImportJson || onExportCsv || onPrintReport || onDownloadExecutivePdf) && (
             <div className="pt-4 border-t border-slate-200 space-y-2.5">
               <div className="text-xs font-semibold text-slate-900">
                 Data Backup &amp; Reports
               </div>
+              {onDownloadExecutivePdf && (
+                <button
+                  type="button"
+                  onClick={onDownloadExecutivePdf}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-md border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 transition-colors"
+                >
+                  <FileDown className="w-3.5 h-3.5 text-blue-700" />
+                  Download Executive Summary PDF (Goals, Burndown &amp; Risks)
+                </button>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 {onExportJson && (
                   <button

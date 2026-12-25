@@ -4,6 +4,7 @@ import {
   BarChart3,
   Calendar,
   Download,
+  FileDown,
   FileSpreadsheet,
   Layers,
   Lightbulb,
@@ -43,6 +44,7 @@ interface CommandPaletteProps {
   onImportJson: () => void;
   onExportCsv: () => void;
   onPrintReport: () => void;
+  onDownloadExecutivePdf?: () => void;
   onOpenSettings: () => void;
 }
 
@@ -76,6 +78,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   onImportJson,
   onExportCsv,
   onPrintReport,
+  onDownloadExecutivePdf,
   onOpenSettings,
 }) => {
   const [query, setQuery] = useState('');
@@ -106,6 +109,17 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         icon: darkMode ? Sun : Moon,
         run: onToggleDarkMode,
       },
+      ...(onDownloadExecutivePdf
+        ? [
+            {
+              id: 'act-exec-pdf',
+              label: 'Download Executive Summary PDF',
+              subtitle: 'Sprint goals, burndown chart & risk matrix',
+              icon: FileDown,
+              run: onDownloadExecutivePdf,
+            },
+          ]
+        : []),
       {
         id: 'act-print',
         label: 'Print executive project report (PDF)',
@@ -149,6 +163,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       onExportJson,
       onImportJson,
       onOpenSettings,
+      onDownloadExecutivePdf,
       onPrintReport,
       onToggleDarkMode,
     ]

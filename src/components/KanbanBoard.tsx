@@ -59,6 +59,7 @@ import {
   PriorityIcon,
   getIssueKey,
 } from './IssueMetaIcons';
+import { SprintCountdownWidget } from './SprintCountdownWidget';
 
 interface KanbanBoardProps {
   project: ProjectState;
@@ -574,6 +575,10 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             <Calendar className="w-3 h-3 text-slate-400" />
             {project.sprint.startDate}–{project.sprint.endDate}
           </span>
+          <SprintCountdownWidget
+            sprint={project.sprint}
+            onOpenSettings={screenshotMode ? undefined : onOpenSettings}
+          />
           <span
             className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-slate-100 text-[11px] font-mono tabular-nums text-slate-800 whitespace-nowrap"
             title={`${labeledCount}/${project.stories.length} labeled · ${inProgAndDoneStats.estimated}/${inProgAndDoneStats.total} active/done estimated · ${sprintedCount}/${project.stories.length} in sprint · ${totalBoardPoints} pts total`}
