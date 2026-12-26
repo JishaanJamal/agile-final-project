@@ -7,7 +7,8 @@
 
 - **UI Framework:** React 19 + TypeScript (functional components & hooks)
 - **Build Tool:** Vite 8 (`npm run dev` on port `3000`, `npm run build` for production bundle)
-- **Styling:** Tailwind CSS v4 (`@import "tailwindcss";` in `src/index.css`) with root `.dark` overrides and GPU-accelerated Kanban drag-and-drop spring keyframes (with `prefers-reduced-motion` safeguards)
+- **Styling:** Tailwind CSS v4 (`@import "tailwindcss";` in `src/index.css`) with root `.dark` overrides
+- **Motion & Physics:** `motion/react` (Framer Motion v12) `<MotionConfig reducedMotion="user">`, `<LayoutGroup>`, `layoutId` cross-column card flight, magnetic drop accent bar, and `<AnimatePresence>` micro-interactions on the Kanban board
 - **Icons:** `lucide-react`
 - **Charts & Visualizations:** Hand-crafted responsive SVGs (Velocity Trends, Cumulative Flow Diagram, Burndown Chart, Monte Carlo Histogram & S-Curve, Qualitative 5×5 Risk Matrix, Agile Reports)
 - **PDF Generation:** `jspdf` (`src/utils/executivePdf.ts`) generating true downloadable 2-page vector executive PDF reports
@@ -51,8 +52,14 @@
 │   └── components/
 │       ├── KanbanBoard.tsx           # 5-column board with spring drag-and-drop & header countdown
 │       ├── SprintCountdownWidget.tsx # Live 1s ticking sprint timer (Day Pace & End Date modes)
+│       ├── SprintVelocityChart.tsx   # Unified Committed vs Completed velocity chart (Analytics, Burndown & Reports)
+│       ├── SprintHealthInsights.tsx  # Automated 0-100 sprint health score & live risk alerts
+│       ├── SprintCapacityCalculator.tsx # Dedicated PTO, holidays & meetings capacity calculator
+│       ├── SprintCapacityPlanner.tsx # Backwards-compatible wrapper for SprintCapacityCalculator
+│       ├── DailyStandupTimer.tsx     # 15m standup countdown ring, Web Audio chimes & random speaker picker
 │       ├── MonteCarloForecastWidget.tsx # Seeded Monte Carlo velocity simulation & S-curve
 │       ├── SprintAnalyticsView.tsx   # Velocity Trends, CFD, Cycle/WIP, Replay & Monte Carlo tabs
+│       ├── ReportsView.tsx           # Reports with SprintVelocityChart, CFD & breakdowns
 │       ├── BurndownView.tsx          # Sprint burndown chart, milestones & PNG/JPEG export
 │       ├── JiraSoftwareHub.tsx       # Nested Jira Software, Product Discovery & Pro suite
 │       ├── JiraExtendedViews.tsx     # List (inline/bulk), Calendar, Forms, Automation, People, Apps, Settings

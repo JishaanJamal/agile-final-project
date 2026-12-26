@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AnimatePresence,
+  LayoutGroup,
+  MotionConfig,
+  motion,
+} from 'motion/react';
+import {
   AlertTriangle,
   BarChart3,
   Calendar,
@@ -7,12 +13,14 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Download,
   Filter,
   Flag,
   Gauge,
   GitBranch,
+  Keyboard,
   ListTree,
   Maximize2,
   Minimize2,
@@ -83,6 +91,33 @@ interface KanbanBoardProps {
   screenshotMode: boolean;
   onToggleScreenshotMode: () => void;
 }
+
+const CARD_LAYOUT_SPRING = {
+  type: 'spring' as const,
+  stiffness: 460,
+  damping: 34,
+  mass: 0.78,
+};
+
+const COLUMN_SPRING = {
+  type: 'spring' as const,
+  stiffness: 420,
+  damping: 30,
+  mass: 0.8,
+};
+
+const DROP_PLACEHOLDER_SPRING = {
+  type: 'spring' as const,
+  stiffness: 520,
+  damping: 32,
+  mass: 0.65,
+};
+
+const MICRO_TAP_SPRING = {
+  type: 'spring' as const,
+  stiffness: 560,
+  damping: 30,
+};
 
 const LENS_OPTIONS: {
   id: TaskLens;
@@ -216,9 +251,19 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   );
   const [recentlyUpdatedCol, setRecentlyUpdatedCol] =
     useState<ColumnId | null>(null);
+  const [dropDirection, setDropDirection] = useState<-1 | 0 | 1>(0);
+  const [colDeltaBadge, setColDeltaBadge] = useState<{
+    colId: ColumnId;
+    text: string;
+    seq: number;
+  } | null>(null);
   const dragDepthRef = useRef<Partial<Record<ColumnId, number>>>({});
   const dropTimerRef = useRef<number | null>(null);
   const colPulseTimerRef = useRef<number | null>(null);
+  const badgeTimerRef = useRef<number | null>(null);
+  const badgeSeqRef = useRef(0);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
   const [avatarError, setAvatarError] = useState(false);
 
@@ -226,8 +271,34 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     return () => {
       if (dropTimerRef.current) window.clearTimeout(dropTimerRef.current);
       if (colPulseTimerRef.current) window.clearTimeout(colPulseTimerRef.current);
+      if (badgeTimerRef.current) window.clearTimeout(badgeTimerRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase();
+      if (tag === 'input' || tag === 'textarea' || tag === 'select' || target?.isContentEditable) {
+        return;
+      }
+      if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.key.toLowerCase() === 'n') {
+        e.preventDefault();
+        onCreateStory('product-backlog');
+      } else if (e.key === '?') {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+      } else if (e.key === 'Escape' && shortcutsOpen) {
+        setShortcutsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [onCreateStory, shortcutsOpen]);
 
   useEffect(() => {
     setAvatarError(false);
@@ -519,6 +590,52 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     setDragOverColumn(null);
   };
 
+  const moveWithPhysics = (storyId: string, colId: ColumnId) => {
+    const existing = project.stories.find((s) => s.id === storyId);
+    const fromIdx = existing
+      ? KANBAN_COLUMNS.findIndex((c) => c.id === existing.column)
+      : -1;
+    const toIdx = KANBAN_COLUMNS.findIndex((c) => c.id === colId);
+    const dir: -1 | 0 | 1 =
+      fromIdx === -1 || toIdx === -1 || fromIdx === toIdx
+        ? 0
+        : toIdx > fromIdx
+          ? 1
+          : -1;
+    const movedAcrossColumns = Boolean(existing && existing.column !== colId);
+
+    setDropDirection(dir);
+    onMoveStory(storyId, colId);
+
+    setRecentlyDroppedId(storyId);
+    if (dropTimerRef.current) window.clearTimeout(dropTimerRef.current);
+    dropTimerRef.current = window.setTimeout(() => {
+      setRecentlyDroppedId(null);
+    }, 680);
+
+    if (movedAcrossColumns) {
+      setRecentlyUpdatedCol(colId);
+      if (colPulseTimerRef.current) window.clearTimeout(colPulseTimerRef.current);
+      colPulseTimerRef.current = window.setTimeout(() => {
+        setRecentlyUpdatedCol(null);
+      }, 540);
+
+      badgeSeqRef.current += 1;
+      setColDeltaBadge({
+        colId,
+        text:
+          existing && existing.estimate !== null && existing.estimate > 0
+            ? `+${existing.estimate} pts`
+            : '+1',
+        seq: badgeSeqRef.current,
+      });
+      if (badgeTimerRef.current) window.clearTimeout(badgeTimerRef.current);
+      badgeTimerRef.current = window.setTimeout(() => {
+        setColDeltaBadge(null);
+      }, 820);
+    }
+  };
+
   const handleDrop = (e: React.DragEvent, colId: ColumnId) => {
     e.preventDefault();
     const storyId = e.dataTransfer.getData('text/plain') || draggedStoryId;
@@ -526,24 +643,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     setDraggedStoryId(null);
     setDragOverColumn(null);
     if (!storyId) return;
-
-    const existing = project.stories.find((s) => s.id === storyId);
-    const movedAcrossColumns = existing && existing.column !== colId;
-    onMoveStory(storyId, colId);
-
-    setRecentlyDroppedId(storyId);
-    if (dropTimerRef.current) window.clearTimeout(dropTimerRef.current);
-    dropTimerRef.current = window.setTimeout(() => {
-      setRecentlyDroppedId(null);
-    }, 620);
-
-    if (movedAcrossColumns) {
-      setRecentlyUpdatedCol(colId);
-      if (colPulseTimerRef.current) window.clearTimeout(colPulseTimerRef.current);
-      colPulseTimerRef.current = window.setTimeout(() => {
-        setRecentlyUpdatedCol(null);
-      }, 480);
-    }
+    moveWithPhysics(storyId, colId);
   };
 
   const getInitials = (name: string) => {
@@ -555,6 +655,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   };
 
   return (
+    <MotionConfig reducedMotion="user">
     <div className="flex flex-col h-full min-h-0">
       {/* Row 1: Ultra-Compact Sprint Header + Inline Metrics + Primary Actions */}
       <div
@@ -816,6 +917,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
               <div className="relative">
                 <Search className="w-3 h-3 text-slate-400 absolute left-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
+                  ref={searchInputRef}
                   type="text"
                   value={searchQuery}
                   onChange={(e) => {
@@ -1090,8 +1192,56 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
               )}
             </div>
 
-            {/* Right-side compact toggles: Audit Lens + Export */}
+            {/* Right-side compact toggles: Shortcuts + Audit Lens + Export */}
             <div className="flex items-center gap-1.5 shrink-0">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShortcutsOpen((v) => !v)}
+                  title="Keyboard shortcuts (?)"
+                  aria-label="Keyboard shortcuts"
+                  className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border transition-colors whitespace-nowrap ${
+                    shortcutsOpen
+                      ? 'bg-slate-900 text-white border-slate-900'
+                      : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-100'
+                  }`}
+                >
+                  <Keyboard className="w-3 h-3" />
+                  <span className="hidden md:inline">Keys</span>
+                </button>
+                {shortcutsOpen && (
+                  <div className="absolute right-0 mt-1.5 w-60 z-40 bg-white border border-slate-200 rounded-lg shadow-lg p-3 space-y-2 text-[11px] text-slate-700">
+                    <div className="flex items-center justify-between pb-1.5 border-b border-slate-100">
+                      <span className="font-semibold text-slate-900">
+                        Kanban Shortcuts
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setShortcutsOpen(false)}
+                        className="text-slate-400 hover:text-slate-700"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                    {[
+                      ['/', 'Focus search filter'],
+                      ['N', 'Create new story'],
+                      ['← / → or [ / ]', 'Move focused card'],
+                      ['Enter', 'Open focused story'],
+                      ['⌘K', 'Quick jump palette'],
+                      ['?', 'Toggle this guide'],
+                    ].map(([key, label]) => (
+                      <div key={key} className="flex items-center justify-between gap-2">
+                        <span className="text-slate-600">{label}</span>
+                        <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-800 shrink-0">
+                          {key}
+                        </kbd>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
               <button
                 type="button"
                 onClick={() => setLensOpen((v) => !v)}
@@ -1468,6 +1618,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
             boardDarkMode ? 'bg-[#1D2125]' : 'bg-slate-50/70'
           }`}
         >
+          <LayoutGroup id="kanban-board-flow">
           <div className="space-y-4 w-full">
             {swimlaneGroups.map((lane) => {
               const isCollapsed = groupBy !== 'none' && Boolean(collapsedLanes[lane.id]);
@@ -1540,16 +1691,44 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                         (col.id === 'in-progress' || col.id === 'done'));
 
                     return (
-                      <section
+                      <motion.section
                         key={col.id}
+                        animate={
+                          isActiveDropColumn
+                            ? {
+                                y: -3,
+                                scale: 1.013,
+                                boxShadow: boardDarkMode
+                                  ? '0 16px 32px -12px rgba(59, 130, 246, 0.42), 0 0 0 2px rgba(59, 130, 246, 0.55)'
+                                  : '0 14px 28px -12px rgba(37, 99, 235, 0.32), 0 0 0 2px rgba(59, 130, 246, 0.48)',
+                              }
+                            : isPulsingColumn
+                              ? {
+                                  y: [0, -2, 0],
+                                  scale: [1.018, 0.995, 1],
+                                  boxShadow: [
+                                    '0 0 0 3px rgba(16, 185, 129, 0.42)',
+                                    '0 0 0 6px rgba(16, 185, 129, 0.14)',
+                                    '0 0 0 0 rgba(16, 185, 129, 0)',
+                                  ],
+                                }
+                              : {
+                                  y: 0,
+                                  scale: 1,
+                                  boxShadow: '0 0 0 0 rgba(0, 0, 0, 0)',
+                                }
+                        }
+                        transition={
+                          isPulsingColumn
+                            ? { duration: 0.48, ease: [0.22, 1, 0.36, 1] }
+                            : COLUMN_SPRING
+                        }
                         onDragEnter={(e) => handleDragEnter(e, col.id)}
                         onDragOver={(e) => handleDragOver(e, col.id)}
                         onDragLeave={() => handleDragLeave(col.id)}
                         onDrop={(e) => handleDrop(e, col.id)}
                         aria-label={col.title}
-                        className={`kanban-column flex flex-col rounded-lg border min-w-0 ${
-                          isActiveDropColumn ? 'kanban-column-active' : ''
-                        } ${isPulsingColumn ? 'kanban-column-pulse' : ''} ${
+                        className={`kanban-column flex flex-col rounded-lg border min-w-0 will-change-transform ${
                           isOverWip
                             ? boardDarkMode
                               ? 'bg-rose-950/25 border-rose-500 ring-1 ring-rose-500/40'
@@ -1579,6 +1758,13 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                 : 'border-slate-200 bg-slate-100/90'
                           }`}
                         >
+                          {isActiveDropColumn && (
+                            <motion.div
+                              layoutId={`kanban-active-drop-bar-${lane.id}`}
+                              transition={COLUMN_SPRING}
+                              className="pointer-events-none absolute inset-x-0 top-0 h-1 rounded-t-lg bg-gradient-to-r from-blue-500 via-sky-400 to-blue-600"
+                            />
+                          )}
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-1">
                               <h2
@@ -1593,6 +1779,20 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                   <Check className="w-3.5 h-3.5 text-emerald-500 stroke-[2.5] shrink-0" />
                                 )}
                               </h2>
+                              <AnimatePresence>
+                                {colDeltaBadge && colDeltaBadge.colId === col.id && (
+                                  <motion.span
+                                    key={colDeltaBadge.seq}
+                                    initial={{ opacity: 0, y: 6, scale: 0.72 }}
+                                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                                    exit={{ opacity: 0, y: -10, scale: 0.85 }}
+                                    transition={DROP_PLACEHOLDER_SPRING}
+                                    className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9.5px] font-mono font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0"
+                                  >
+                                    {colDeltaBadge.text}
+                                  </motion.span>
+                                )}
+                              </AnimatePresence>
                             </div>
                             <div
                               className={`flex flex-wrap items-center gap-1 text-[11px] tabular-nums ${
@@ -1606,12 +1806,26 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                   {colLabeledCount}/{colStories.length} labeled
                                 </span>
                               ) : (
-                                <span>{colStories.length} stories</span>
+                                <motion.span
+                                  key={`cnt-${col.id}-${colStories.length}`}
+                                  initial={{ y: -4, opacity: 0.35, scale: 0.9 }}
+                                  animate={{ y: 0, opacity: 1, scale: 1 }}
+                                  transition={MICRO_TAP_SPRING}
+                                  className="inline-block"
+                                >
+                                  {colStories.length} stories
+                                </motion.span>
                               )}
                               <span aria-hidden="true">·</span>
-                              <span className="font-mono font-medium">
+                              <motion.span
+                                key={`pts-${col.id}-${colPoints}`}
+                                initial={{ y: -4, opacity: 0.35, scale: 0.9 }}
+                                animate={{ y: 0, opacity: 1, scale: 1 }}
+                                transition={MICRO_TAP_SPRING}
+                                className="inline-block font-mono font-medium"
+                              >
                                 {colPoints} pts
-                              </span>
+                              </motion.span>
                               {hasWipLimit && (
                                 <button
                                   type="button"
@@ -1733,7 +1947,11 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                         {/* Story Cards */}
                         <div className="p-2 space-y-2">
                           {colStories.length === 0 ? (
-                            <div
+                            <motion.div
+                              layout="position"
+                              initial={{ opacity: 0.5, scale: 0.96 }}
+                              animate={{ opacity: 1, scale: 1 }}
+                              transition={CARD_LAYOUT_SPRING}
                               className={`py-7 px-2 text-center border border-dashed rounded-md ${
                                 boardDarkMode
                                   ? 'border-slate-700 text-slate-500'
@@ -1750,9 +1968,10 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                   Add story
                                 </button>
                               )}
-                            </div>
+                            </motion.div>
                           ) : (
-                            colStories.map((story) => {
+                            <AnimatePresence initial={false}>
+                            {colStories.map((story) => {
                               const isReq9Or10 =
                                 story.requirementNum === 9 ||
                                 story.requirementNum === 10 ||
@@ -1789,22 +2008,119 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                   ? 'bg-[#22272B] border-slate-700/80 hover:border-slate-500'
                                   : 'bg-white border-slate-200 hover:border-slate-300';
 
+                              const colIndex = KANBAN_COLUMNS.findIndex(
+                                (c) => c.id === col.id
+                              );
+                              const prevCol =
+                                colIndex > 0 ? KANBAN_COLUMNS[colIndex - 1] : null;
+                              const nextCol =
+                                colIndex < KANBAN_COLUMNS.length - 1
+                                  ? KANBAN_COLUMNS[colIndex + 1]
+                                  : null;
+
                               return (
-                                <article
+                                <motion.div
                                   key={story.id}
+                                  layout="position"
+                                  layoutId={`kanban-card-${lane.id}-${story.id}`}
+                                  initial={{ opacity: 0, scale: 0.94, y: 6 }}
+                                  animate={
+                                    draggedStoryId === story.id
+                                      ? {
+                                          opacity: 0.38,
+                                          scale: 0.96,
+                                          rotate: -1.6,
+                                          y: 0,
+                                          boxShadow:
+                                            '0 0 0 0 rgba(37, 99, 235, 0)',
+                                        }
+                                      : recentlyDroppedId === story.id
+                                        ? {
+                                            opacity: 1,
+                                            scale: [1.055, 0.985, 1.012, 1],
+                                            rotate: [
+                                              dropDirection * 2.2,
+                                              -dropDirection * 0.6,
+                                              0,
+                                            ],
+                                            y: [-8, 2, -1, 0],
+                                            boxShadow: [
+                                              '0 0 0 3px rgba(37, 99, 235, 0.45), 0 14px 28px -10px rgba(37, 99, 235, 0.34)',
+                                              '0 0 0 1px rgba(16, 185, 129, 0.3), 0 6px 14px -8px rgba(16, 185, 129, 0.2)',
+                                              '0 0 0 0 rgba(37, 99, 235, 0), 0 0 0 0 rgba(37, 99, 235, 0)',
+                                            ],
+                                          }
+                                        : {
+                                            opacity: 1,
+                                            scale: 1,
+                                            rotate: 0,
+                                            y: 0,
+                                            boxShadow:
+                                              '0 0 0 0 rgba(0, 0, 0, 0)',
+                                          }
+                                  }
+                                  exit={{
+                                    opacity: 0,
+                                    scale: 0.92,
+                                    y: -4,
+                                    transition: { duration: 0.16 },
+                                  }}
+                                  whileHover={
+                                    draggedStoryId
+                                      ? undefined
+                                      : {
+                                          y: -2,
+                                          boxShadow: boardDarkMode
+                                            ? '0 10px 22px -10px rgba(0, 0, 0, 0.55)'
+                                            : '0 10px 20px -10px rgba(15, 23, 42, 0.22)',
+                                          transition: CARD_LAYOUT_SPRING,
+                                        }
+                                  }
+                                  transition={
+                                    recentlyDroppedId === story.id
+                                      ? {
+                                          duration: 0.54,
+                                          ease: [0.22, 1, 0.36, 1],
+                                          layout: CARD_LAYOUT_SPRING,
+                                        }
+                                      : {
+                                          ...CARD_LAYOUT_SPRING,
+                                          layout: CARD_LAYOUT_SPRING,
+                                        }
+                                  }
+                                  className="rounded-md will-change-transform"
+                                >
+                                <article
+                                  tabIndex={0}
+                                  aria-label={`${getIssueKey(project.repoName, story.number)} ${story.title}. Use left or right arrow keys to move columns.`}
                                   draggable
                                   onDragStart={(e) =>
                                     handleDragStart(e, story.id)
                                   }
                                   onDragEnd={handleDragEnd}
+                                  onKeyDown={(e) => {
+                                    if (e.target !== e.currentTarget) return;
+                                    if (e.key === 'Enter') {
+                                      e.preventDefault();
+                                      onSelectStory(story);
+                                    } else if (
+                                      (e.key === 'ArrowLeft' || e.key === '[') &&
+                                      prevCol
+                                    ) {
+                                      e.preventDefault();
+                                      moveWithPhysics(story.id, prevCol.id);
+                                    } else if (
+                                      (e.key === 'ArrowRight' || e.key === ']') &&
+                                      nextCol
+                                    ) {
+                                      e.preventDefault();
+                                      moveWithPhysics(story.id, nextCol.id);
+                                    }
+                                  }}
                                   onClick={() => onSelectStory(story)}
-                                  className={`kanban-card group rounded-md border p-2.5 cursor-grab active:cursor-grabbing select-none ${cardSurface} ${
+                                  className={`kanban-card group rounded-md border p-2.5 cursor-grab active:cursor-grabbing select-none focus:outline-none focus:ring-2 focus:ring-blue-500/50 ${cardSurface} ${
                                     draggedStoryId === story.id
-                                      ? 'kanban-card-dragging'
-                                      : ''
-                                  } ${
-                                    recentlyDroppedId === story.id
-                                      ? 'kanban-card-dropped'
+                                      ? 'border-dashed'
                                       : ''
                                   } ${
                                     highlightCard
@@ -1812,7 +2128,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                       : ''
                                   }`}
                                 >
-                                  {/* Row 1: Primary Title + Issue Key (strikethrough when Done) */}
+                                  {/* Row 1: Primary Title + Issue Key + Hover Quick-Move */}
                                   <div className="flex items-start justify-between gap-1.5">
                                     <h3
                                       className={`text-xs font-semibold leading-snug transition-colors ${
@@ -1823,22 +2139,58 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                     >
                                       {story.title}
                                     </h3>
-                                    <span
-                                      className={`font-mono text-[10.5px] font-medium tabular-nums shrink-0 ${
-                                        col.id === 'done'
-                                          ? boardDarkMode
-                                            ? 'line-through text-slate-500'
-                                            : 'line-through text-slate-400'
-                                          : boardDarkMode
-                                            ? 'text-slate-400'
-                                            : 'text-slate-500'
-                                      }`}
-                                    >
-                                      {getIssueKey(
-                                        project.repoName,
-                                        story.number
+                                    <div className="flex items-center gap-0.5 shrink-0">
+                                      {!screenshotMode && prevCol && (
+                                        <motion.button
+                                          type="button"
+                                          whileHover={{ scale: 1.18 }}
+                                          whileTap={{ scale: 0.86 }}
+                                          transition={MICRO_TAP_SPRING}
+                                          title={`Move to ${prevCol.title}`}
+                                          aria-label={`Move story to ${prevCol.title}`}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            moveWithPhysics(story.id, prevCol.id);
+                                          }}
+                                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-0.5 rounded hover:bg-slate-200/80 text-slate-500 hover:text-slate-900 transition-opacity"
+                                        >
+                                          <ChevronLeft className="w-3 h-3" />
+                                        </motion.button>
                                       )}
-                                    </span>
+                                      {!screenshotMode && nextCol && (
+                                        <motion.button
+                                          type="button"
+                                          whileHover={{ scale: 1.18 }}
+                                          whileTap={{ scale: 0.86 }}
+                                          transition={MICRO_TAP_SPRING}
+                                          title={`Move to ${nextCol.title}`}
+                                          aria-label={`Move story to ${nextCol.title}`}
+                                          onClick={(e) => {
+                                            e.stopPropagation();
+                                            moveWithPhysics(story.id, nextCol.id);
+                                          }}
+                                          className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-0.5 rounded hover:bg-slate-200/80 text-slate-500 hover:text-slate-900 transition-opacity"
+                                        >
+                                          <ChevronRight className="w-3 h-3" />
+                                        </motion.button>
+                                      )}
+                                      <span
+                                        className={`font-mono text-[10.5px] font-medium tabular-nums shrink-0 ${
+                                          col.id === 'done'
+                                            ? boardDarkMode
+                                              ? 'line-through text-slate-500'
+                                              : 'line-through text-slate-400'
+                                            : boardDarkMode
+                                              ? 'text-slate-400'
+                                              : 'text-slate-500'
+                                        }`}
+                                      >
+                                        {getIssueKey(
+                                          project.repoName,
+                                          story.number
+                                        )}
+                                      </span>
+                                    </div>
                                   </div>
 
                                   {/* Row 2: Auditable Labels + Optional Epic Tag */}
@@ -2051,20 +2403,53 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                     </div>
                                   </div>
                                 </article>
+                                </motion.div>
                               );
-                            })
+                            })}
+                            </AnimatePresence>
                           )}
-                          {isActiveDropColumn && (
-                            <div
-                              className={`kanban-drop-placeholder rounded-md border-2 border-dashed px-3 py-3 text-center text-[11px] font-semibold ${
-                                boardDarkMode
-                                  ? 'border-blue-400/70 bg-blue-950/50 text-blue-300'
-                                  : 'border-blue-400 bg-blue-50/90 text-blue-700'
-                              }`}
-                            >
-                              Drop to move to {col.title}
-                            </div>
-                          )}
+                          <AnimatePresence initial={false}>
+                            {isActiveDropColumn && (
+                              <motion.div
+                                key={`drop-slot-${col.id}`}
+                                layout="position"
+                                initial={{ opacity: 0, scaleY: 0.65, y: -6 }}
+                                animate={{ opacity: 1, scaleY: 1, y: 0 }}
+                                exit={{ opacity: 0, scaleY: 0.65, y: -4 }}
+                                transition={DROP_PLACEHOLDER_SPRING}
+                                className={`origin-top rounded-md border-2 border-dashed px-3 py-3 text-center text-[11px] font-semibold flex flex-col items-center justify-center gap-0.5 ${
+                                  boardDarkMode
+                                    ? 'border-blue-400/75 bg-blue-950/55 text-blue-200'
+                                    : 'border-blue-400 bg-blue-50/95 text-blue-700'
+                                }`}
+                              >
+                                <span className="inline-flex items-center gap-1.5">
+                                  <motion.span
+                                    animate={{
+                                      scale: [1, 1.35, 1],
+                                      opacity: [0.65, 1, 0.65],
+                                    }}
+                                    transition={{
+                                      repeat: Infinity,
+                                      duration: 1.2,
+                                      ease: 'easeInOut',
+                                    }}
+                                    className="w-1.5 h-1.5 rounded-full bg-blue-500"
+                                  />
+                                  Drop to move to {col.title}
+                                </span>
+                                {draggedStory && (
+                                  <span className="font-mono text-[10px] opacity-75 truncate max-w-full">
+                                    {getIssueKey(
+                                      project.repoName,
+                                      draggedStory.number
+                                    )}{' '}
+                                    · {draggedStory.estimate ?? 0} pts
+                                  </span>
+                                )}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </div>
                         {!screenshotMode && (
                           <div
@@ -2086,7 +2471,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                             </button>
                           </div>
                         )}
-                      </section>
+                      </motion.section>
                     );
                   })}
                 </div>
@@ -2095,6 +2480,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
               );
             })}
           </div>
+          </LayoutGroup>
         </div>
 
         {/* Insights Side Drawer */}
@@ -2419,5 +2805,6 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
         </div>
       )}
     </div>
+    </MotionConfig>
   );
 };

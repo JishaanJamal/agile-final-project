@@ -117,8 +117,85 @@ html.dark .hover\:bg-slate-50:hover {
 }
 
 html.dark .bg-blue-50,
-html.dark .bg-blue-50\/40 {
-  background-color: rgba(30, 58, 138, 0.28) !important;
+html.dark .bg-blue-50\/40,
+html.dark .bg-blue-50\/60,
+html.dark .bg-blue-50\/70 {
+  background-color: rgba(30, 58, 138, 0.3) !important;
+}
+
+html.dark .bg-emerald-50,
+html.dark .bg-emerald-50\/60,
+html.dark .bg-emerald-50\/70 {
+  background-color: rgba(6, 78, 59, 0.32) !important;
+}
+
+html.dark .bg-amber-50,
+html.dark .bg-amber-50\/70,
+html.dark .bg-amber-50\/90 {
+  background-color: rgba(120, 53, 15, 0.32) !important;
+}
+
+html.dark .bg-rose-50,
+html.dark .bg-rose-50\/70 {
+  background-color: rgba(136, 19, 55, 0.32) !important;
+}
+
+html.dark .bg-violet-50 {
+  background-color: rgba(76, 29, 149, 0.32) !important;
+}
+
+html.dark .border-blue-200,
+html.dark .border-blue-300 {
+  border-color: rgba(59, 130, 246, 0.4) !important;
+}
+
+html.dark .border-emerald-200,
+html.dark .border-emerald-300 {
+  border-color: rgba(16, 185, 129, 0.38) !important;
+}
+
+html.dark .border-amber-200,
+html.dark .border-amber-300 {
+  border-color: rgba(245, 158, 11, 0.4) !important;
+}
+
+html.dark .border-rose-200,
+html.dark .border-rose-300 {
+  border-color: rgba(244, 63, 94, 0.42) !important;
+}
+
+html.dark .text-blue-800,
+html.dark .text-blue-900,
+html.dark .text-blue-950 {
+  color: #93c5fd !important;
+}
+
+html.dark .text-emerald-800,
+html.dark .text-emerald-900,
+html.dark .text-emerald-950 {
+  color: #6ee7b7 !important;
+}
+
+html.dark .text-amber-800,
+html.dark .text-amber-900,
+html.dark .text-amber-950 {
+  color: #fcd34d !important;
+}
+
+html.dark .text-rose-800,
+html.dark .text-rose-900,
+html.dark .text-rose-950 {
+  color: #fda4af !important;
+}
+
+html.dark .text-violet-800 {
+  color: #c4b5fd !important;
+}
+
+html.dark kbd {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #e2e8f0 !important;
 }
 
 html.dark .kanban-scroll::-webkit-scrollbar-track {
@@ -129,125 +206,22 @@ html.dark .kanban-scroll::-webkit-scrollbar-thumb {
   background: #334155;
 }
 
-/* Smooth Kanban Drag-and-Drop Spring Physics & Column Transitions */
+/* Kanban column & card color transitions (motion/react owns spring transforms & drop physics) */
 .kanban-column {
   transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 220ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 180ms ease,
     border-color 180ms ease;
-  will-change: transform, box-shadow;
-}
-
-.kanban-column-active {
-  transform: translateY(-2px) scale(1.012);
-  box-shadow:
-    0 12px 28px -12px rgba(37, 99, 235, 0.35),
-    0 0 0 2px rgba(59, 130, 246, 0.45);
-}
-
-.kanban-column-pulse {
-  animation: kanbanColumnPulse 460ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .kanban-card {
   transition:
-    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    box-shadow 200ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 160ms ease,
     border-color 160ms ease,
     background-color 160ms ease;
-  will-change: transform, opacity;
-}
-
-.kanban-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 8px 18px -10px rgba(15, 23, 42, 0.25);
-}
-
-.kanban-card-dragging {
-  opacity: 0.42 !important;
-  transform: scale(0.96) rotate(-1.5deg) !important;
-  box-shadow: none !important;
-  border-style: dashed !important;
-}
-
-.kanban-card-dropped {
-  animation:
-    kanbanDropSettle 460ms cubic-bezier(0.22, 1, 0.36, 1),
-    kanbanLandGlow 680ms ease-out;
-}
-
-.kanban-drop-placeholder {
-  animation: kanbanPlaceholderIn 180ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-}
-
-@keyframes kanbanDropSettle {
-  0% {
-    transform: translateY(-10px) scale(1.045);
-  }
-  45% {
-    transform: translateY(2px) scale(0.985);
-  }
-  75% {
-    transform: translateY(-1px) scale(1.008);
-  }
-  100% {
-    transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes kanbanLandGlow {
-  0% {
-    box-shadow:
-      0 0 0 3px rgba(37, 99, 235, 0.45),
-      0 12px 24px -10px rgba(37, 99, 235, 0.3);
-  }
-  100% {
-    box-shadow:
-      0 0 0 0 rgba(37, 99, 235, 0),
-      0 0 0 0 rgba(37, 99, 235, 0);
-  }
-}
-
-@keyframes kanbanColumnPulse {
-  0% {
-    transform: scale(1.015);
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.38);
-  }
-  60% {
-    transform: scale(0.996);
-  }
-  100% {
-    transform: scale(1);
-    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
-  }
-}
-
-@keyframes kanbanPlaceholderIn {
-  0% {
-    opacity: 0;
-    transform: translateY(-4px) scaleY(0.75);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scaleY(1);
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .kanban-column,
   .kanban-card {
     transition: none !important;
-  }
-  .kanban-column-active,
-  .kanban-card:hover,
-  .kanban-card-dragging {
-    transform: none !important;
-  }
-  .kanban-card-dropped,
-  .kanban-column-pulse,
-  .kanban-drop-placeholder {
-    animation: none !important;
   }
 }

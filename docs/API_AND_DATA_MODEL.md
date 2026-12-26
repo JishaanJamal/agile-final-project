@@ -65,6 +65,10 @@ Tamper-evident client audit events managed in `src/utils/security.ts`:
 | `safe-program-board-features-v1` | Program Board features & iteration dependencies |
 | `privacy-compliance-state-v1` | DPDP/GDPR/ISO/SOC 2 control checklists, DSARs & breach register |
 | `agile-security-audit-log-v1` | Tamper-evident SHA-256 hash-chained Audit Log |
+| `agile-sprint-capacity-v1` | Legacy leave-adjusted capacity roster (auto-migrated into calculator) |
+| `agile-sprint-capacity-calc-v1` | Full Sprint Capacity Calculator state (`members`, `holidays`, `meetings`, `bufferPct`, `hoursPerPoint`) |
+| `agile-daily-standup-v1` | Daily Standup Timer duration, sound preference, speaker mode, roster & parking lot |
+| `agile-last-backup-at-v1` | ISO timestamp for scheduled backup reminder status (> 7 days) |
 
 ## Backup JSON Schema (`v1`)
 

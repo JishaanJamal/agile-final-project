@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Boxes,
+  Calculator,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -27,6 +28,7 @@ import {
   Sun,
   Tag,
   Target,
+  Timer,
   TrendingDown,
   Users,
   X,
@@ -37,6 +39,7 @@ import { BurndownView } from './components/BurndownView';
 import { CommandPalette } from './components/CommandPalette';
 import { CompleteSprintModal } from './components/CompleteSprintModal';
 import { ConfluenceDashboard } from './components/ConfluenceDashboard';
+import { DailyStandupTimer } from './components/DailyStandupTimer';
 import { DevPracticesView } from './components/DevPracticesView';
 import { IssuesNavigatorView } from './components/IssuesNavigatorView';
 import { AutomationRule } from './components/JiraExtendedViews';
@@ -51,6 +54,7 @@ import { RetrospectiveView } from './components/RetrospectiveView';
 import { RoadmapView } from './components/RoadmapView';
 import { SafePiPlanningView } from './components/SafePiPlanningView';
 import { SprintAnalyticsView } from './components/SprintAnalyticsView';
+import { SprintCapacityCalculator } from './components/SprintCapacityCalculator';
 import { SprintPlanningView } from './components/SprintPlanningView';
 import { StoryDrawer } from './components/StoryDrawer';
 import { SubmissionAuditView } from './components/SubmissionAuditView';
@@ -103,6 +107,7 @@ import {
   downloadProjectJson,
   downloadStoriesCsv,
   parseProjectJsonBackup,
+  parseStoriesCsvImport,
   printFullProjectReport,
 } from './utils/projectExport';
 import { auditProjectRubric } from './utils/rubricAudit';
@@ -251,11 +256,25 @@ const NAV_ITEMS: {
     icon: Activity,
   },
   {
+    id: 'capacity',
+    label: 'Capacity Calculator',
+    subtitle: 'PTO, Holidays & Meetings',
+    group: 'Workspace & Delivery',
+    icon: Calculator,
+  },
+  {
     id: 'confluence',
     label: 'Confluence Dashboard',
     subtitle: 'Whiteboard & Sticky Notes',
     group: 'Agile Ceremonies',
     icon: LayoutGrid,
+  },
+  {
+    id: 'standup',
+    label: 'Daily Standup',
+    subtitle: '15m Timer & Speaker Picker',
+    group: 'Agile Ceremonies',
+    icon: Timer,
   },
   {
     id: 'sprint-planning',
@@ -346,9 +365,11 @@ const VIEW_LABELS: Record<WorkspaceView, string> = {
   releases: 'Releases',
   reports: 'Reports',
   confluence: 'Confluence Dashboard',
+  standup: 'Daily Standup Timer',
   template: 'Issue Template',
   burndown: 'Burndown Chart',
   analytics: 'Sprint Analytics',
+  capacity: 'Sprint Capacity Calculator',
   retrospective: 'Sprint Retrospective',
   'team-phases': 'Phases of Group Development',
   triads: 'Product Triads',
@@ -398,6 +419,7 @@ export default function App() {
     }
   });
   const importInputRef = useRef<HTMLInputElement>(null);
+  const csvImportInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -587,6 +609,38 @@ export default function App() {
   const handleExportCsv = () => {
     downloadStoriesCsv(project);
     showToast('Exported stories to CSV');
+  };
+
+  const handleImportCsvTrigger = () => {
+    csvImportInputRef.current?.click();
+  };
+
+  const handleImportCsvFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const imported = parseStoriesCsvImport(
+          String(reader.result ?? ''),
+          project.stories,
+          project.sprint.title,
+          project.githubUsername
+        );
+        setProject((prev) => ({
+          ...prev,
+          stories: [...prev.stories, ...imported],
+        }));
+        showToast(`Imported ${imported.length} issue(s) from CSV`);
+      } catch (err) {
+        showToast(
+          err instanceof Error ? err.message : 'Could not import CSV file'
+        );
+      } finally {
+        if (csvImportInputRef.current) csvImportInputRef.current.value = '';
+      }
+    };
+    reader.readAsText(file);
   };
 
   const handlePrintReport = () => {
@@ -2141,6 +2195,22 @@ export default function App() {
             />
           )}
 
+          {activeView === 'capacity' && (
+            <SprintCapacityCalculator
+              project={project}
+              variant="standalone"
+              onNavigateView={setActiveView}
+            />
+          )}
+
+          {activeView === 'standup' && (
+            <DailyStandupTimer
+              project={project}
+              onNavigateView={setActiveView}
+              onSelectStory={setSelectedStory}
+            />
+          )}
+
           {activeView === 'retrospective' && (
             <RetrospectiveView
               project={project}
@@ -2264,17 +2334,25 @@ export default function App() {
         onExportJson={handleExportJson}
         onImportJson={handleImportJsonTrigger}
         onExportCsv={handleExportCsv}
+        onImportCsv={handleImportCsvTrigger}
         onPrintReport={handlePrintReport}
         onDownloadExecutivePdf={handleDownloadExecutivePdf}
       />
 
-      {/* Hidden JSON Backup Import Input */}
+      {/* Hidden JSON & CSV Import Inputs */}
       <input
         ref={importInputRef}
         type="file"
         accept=".json,application/json"
         className="hidden"
         onChange={handleImportJsonFile}
+      />
+      <input
+        ref={csvImportInputRef}
+        type="file"
+        accept=".csv,text/csv"
+        className="hidden"
+        onChange={handleImportCsvFile}
       />
 
       {/* Cmd+K Command Palette */}

@@ -4,15 +4,212 @@ import {
   DEFAULT_ROADMAP_IDEAS,
   KANBAN_COLUMNS,
 } from '../data/defaultProject';
-import { ProjectState, TaskAuditResult } from '../types/agile';
+import {
+  ColumnId,
+  IssueType,
+  ProjectState,
+  StoryPriority,
+  TaskAuditResult,
+  UserStory,
+} from '../types/agile';
 import {
   appendAuditEvent,
   neutralizeCsvCell,
   safeJsonParse,
   sanitizeFilename,
   sanitizeImageUrl,
+  sanitizePlainText,
   stripDangerousKeys,
 } from './security';
+
+const LAST_BACKUP_KEY = 'agile-last-backup-at-v1';
+
+function recordBackupTimestamp() {
+  try {
+    localStorage.setItem(LAST_BACKUP_KEY, new Date().toISOString());
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function getLastBackupInfo(): {
+  iso: string | null;
+  daysAgo: number | null;
+  isOverdue: boolean;
+} {
+  try {
+    const iso = localStorage.getItem(LAST_BACKUP_KEY);
+    if (!iso) return { iso: null, daysAgo: null, isOverdue: true };
+    const ts = Date.parse(iso);
+    if (Number.isNaN(ts)) return { iso: null, daysAgo: null, isOverdue: true };
+    const daysAgo = Math.max(0, Math.floor((Date.now() - ts) / 86400_000));
+    return { iso, daysAgo, isOverdue: daysAgo >= 7 };
+  } catch {
+    return { iso: null, daysAgo: null, isOverdue: false };
+  }
+}
+
+function splitCsvLine(line: string): string[] {
+  const result: string[] = [];
+  let current = '';
+  let inQuotes = false;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (ch === '"') {
+      if (inQuotes && line[i + 1] === '"') {
+        current += '"';
+        i += 1;
+      } else {
+        inQuotes = !inQuotes;
+      }
+    } else if (ch === ',' && !inQuotes) {
+      result.push(current.trim());
+      current = '';
+    } else {
+      current += ch;
+    }
+  }
+  result.push(current.trim());
+  return result;
+}
+
+function unescapeFormulaGuard(val: string): string {
+  const trimmed = val.trim();
+  if (/^'[=+\-@\t\r]/.test(trimmed)) return trimmed.slice(1);
+  return trimmed;
+}
+
+export function parseStoriesCsvImport(
+  rawText: string,
+  existingStories: UserStory[],
+  defaultSprint: string,
+  defaultAssignee: string
+): UserStory[] {
+  if (rawText.length > 2 * 1024 * 1024) {
+    throw new Error('CSV file exceeds the 2 MB safety limit.');
+  }
+  const lines = rawText
+    .replace(/\r\n/g, '\n')
+    .replace(/\r/g, '\n')
+    .split('\n')
+    .filter((l) => l.trim().length > 0);
+
+  if (lines.length < 2) {
+    throw new Error('CSV file must include a header row and at least one issue row.');
+  }
+
+  const headers = splitCsvLine(lines[0]).map((h) => h.toLowerCase());
+  const idxOf = (candidates: string[]) =>
+    headers.findIndex((h) => candidates.some((c) => h.includes(c)));
+
+  const titleIdx = idxOf(['title', 'summary', 'name']);
+  if (titleIdx === -1) {
+    throw new Error('CSV must include a "Title" or "Summary" column.');
+  }
+  const typeIdx = idxOf(['type']);
+  const statusIdx = idxOf(['status', 'column', 'stage']);
+  const priorityIdx = idxOf(['priority']);
+  const pointsIdx = idxOf(['points', 'estimate', 'story point']);
+  const sprintIdx = idxOf(['sprint']);
+  const assigneeIdx = idxOf(['assignee', 'owner']);
+  const labelsIdx = idxOf(['label', 'tag']);
+  const flagIdx = idxOf(['flag', 'blocked']);
+
+  const mapColumn = (raw: string): ColumnId => {
+    const v = raw.toLowerCase();
+    if (v.includes('done') || v.includes('complete') || v.includes('closed')) return 'done';
+    if (v.includes('review') || v.includes('qa') || v.includes('test')) return 'review-qa';
+    if (v.includes('progress') || v.includes('doing') || v.includes('active')) return 'in-progress';
+    if (v.includes('sprint')) return 'sprint-backlog';
+    return 'product-backlog';
+  };
+  const mapType = (raw: string): IssueType => {
+    const v = raw.toLowerCase();
+    if (v.includes('bug')) return 'bug';
+    if (v.includes('task')) return 'task';
+    if (v.includes('spike')) return 'spike';
+    return 'story';
+  };
+  const mapPriority = (raw: string): StoryPriority => {
+    const v = raw.toLowerCase();
+    if (v.includes('highest') || v.includes('critical') || v.includes('p0')) return 'highest';
+    if (v.includes('high') || v.includes('p1')) return 'high';
+    if (v.includes('low') || v.includes('p3')) return 'low';
+    return 'medium';
+  };
+
+  let nextNumber = existingStories.reduce((max, s) => Math.max(max, s.number), 0) + 1;
+  const imported: UserStory[] = [];
+  const now = Date.now();
+
+  for (let i = 1; i < lines.length && imported.length < 200; i++) {
+    const cols = splitCsvLine(lines[i]).map(unescapeFormulaGuard);
+    const title = sanitizePlainText(cols[titleIdx] ?? '', 120).trim();
+    if (!title) continue;
+
+    const rawPts = pointsIdx >= 0 ? cols[pointsIdx] : '';
+    const parsedPts = rawPts ? Number(rawPts) : 3;
+    const estimate =
+      Number.isFinite(parsedPts) && parsedPts >= 0 && parsedPts <= 100
+        ? parsedPts
+        : 3;
+
+    const rawLabels = labelsIdx >= 0 ? cols[labelsIdx] : '';
+    const labels = rawLabels
+      ? rawLabels
+          .split(/[;|]/)
+          .map((x) => sanitizePlainText(x, 30).trim().toLowerCase())
+          .filter(Boolean)
+          .slice(0, 5)
+      : ['enhancement'];
+
+    imported.push({
+      id: `story-csv-${now}-${i}`,
+      number: nextNumber++,
+      title,
+      column: statusIdx >= 0 ? mapColumn(cols[statusIdx] ?? '') : 'product-backlog',
+      labels: labels.length > 0 ? labels : ['enhancement'],
+      estimate,
+      sprint:
+        sprintIdx >= 0 && cols[sprintIdx]?.trim()
+          ? sanitizePlainText(cols[sprintIdx], 60).trim()
+          : defaultSprint,
+      assignee:
+        assigneeIdx >= 0 && cols[assigneeIdx]?.trim()
+          ? sanitizePlainText(cols[assigneeIdx].replace(/^@/, ''), 40).trim()
+          : defaultAssignee,
+      issueType: typeIdx >= 0 ? mapType(cols[typeIdx] ?? '') : 'story',
+      priority: priorityIdx >= 0 ? mapPriority(cols[priorityIdx] ?? '') : 'medium',
+      flagged:
+        flagIdx >= 0
+          ? ['yes', 'true', '1', 'blocked'].includes((cols[flagIdx] ?? '').toLowerCase())
+          : false,
+      role: 'user',
+      need: title,
+      benefit: 'the team tracks imported backlog scope consistently',
+      acceptanceCriteria: [
+        {
+          given: 'the imported issue is active in the board',
+          when: 'the work is completed and reviewed',
+          then: 'it satisfies the team definition of done',
+        },
+      ],
+    });
+  }
+
+  if (imported.length === 0) {
+    throw new Error('No valid issue rows were found in the CSV file.');
+  }
+
+  appendAuditEvent({
+    category: 'workflow',
+    action: 'csv_stories_imported',
+    actor: defaultAssignee || 'admin',
+    detail: `Imported ${imported.length} sanitized issue(s) from CSV.`,
+  });
+
+  return imported;
+}
 
 function triggerDownload(content: string, filename: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -61,6 +258,7 @@ export function downloadProjectJson(project: ProjectState) {
     safeName,
     'application/json'
   );
+  recordBackupTimestamp();
   appendAuditEvent({
     category: 'export',
     action: 'json_backup_exported',
@@ -153,6 +351,7 @@ export function downloadStoriesCsv(project: ProjectState) {
   const dateStamp = new Date().toISOString().slice(0, 10);
   const safeName = `${sanitizeFilename(project.repoName, 'project')}-stories-${dateStamp}.csv`;
   triggerDownload(csv, safeName, 'text/csv;charset=utf-8');
+  recordBackupTimestamp();
   appendAuditEvent({
     category: 'export',
     action: 'csv_stories_exported',

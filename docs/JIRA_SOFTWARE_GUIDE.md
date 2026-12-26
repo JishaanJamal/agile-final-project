@@ -18,12 +18,12 @@ The **Jira Software** tab hosts a self-contained Jira Software, Product Discover
 - **Summary** — High-level project snapshot and delivery metrics.
 - **Backlog** — Epic filtering, sprint commitment, and backlog grooming.
 - **Sprint Planning** — Inputs, planning loop (`What`, `How`, `Who`), and outputs checklist.
-- **Board** — 5-column Kanban board synced with workspace stories, WIP limits, drag-and-drop spring physics, and live sprint countdown.
+- **Board** — 5-column Kanban board synced with workspace stories, WIP limits, `motion/react` (Framer Motion) spring physics & drop micro-interactions, keyboard shortcuts, and live sprint countdown.
 - **List (Inline & Bulk Editing)** — Select rows via checkboxes for bulk status transitions, priority updates, assign-to-me, flag/unflag, or delete. Edit priority, story points, and flags directly inline.
 - **Calendar** — Monthly schedule overlaying sprint window and release dates.
-- **Reports** — Velocity, burnup, and status breakdowns.
+- **Reports** — Dedicated **Sprint Velocity Chart** (`SprintVelocityChart.tsx` comparing historical committed vs completed story points with CSV export), Cumulative Flow Diagram, workload distribution, time tracking, and status breakdowns.
 - **Burndown & Velocity** — Ideal vs actual burndown and editable historical sprints.
-- **Sprint Analytics** — Dedicated Velocity Trends, Cumulative Flow Diagram, Cycle/WIP health, day-by-day Sprint Replay Simulator, and **Monte Carlo Velocity Forecast**.
+- **Sprint Analytics** — Dedicated Velocity Trends, **Capacity Calculator** (vacations, holidays, meetings & buffer), Cumulative Flow Diagram, Cycle/WIP health, day-by-day Sprint Replay Simulator, and **Monte Carlo Velocity Forecast**.
 
 ### 3. Issues & Work
 - **Issues** — Filterable navigator with issue type icons, priority indicators, and status transitions.

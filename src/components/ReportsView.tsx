@@ -16,6 +16,7 @@ import {
   ISSUE_TYPE_LABELS,
   PRIORITY_LABELS,
 } from './IssueMetaIcons';
+import { SprintVelocityChart } from './SprintVelocityChart';
 
 interface ReportsViewProps {
   project: ProjectState;
@@ -188,6 +189,35 @@ export const ReportsView: React.FC<ReportsViewProps> = ({
             </div>
           </div>
         </div>
+
+        {/* Dedicated Historical Sprint Velocity Chart */}
+        <SprintVelocityChart
+          project={project}
+          defaultIncludeActive={false}
+          activeSprint={{
+            title: project.sprint.title,
+            committedPoints: project.stories
+              .filter((s) => s.sprint === project.sprint.title)
+              .reduce((sum, s) => sum + (s.estimate ?? 0), 0),
+            completedPoints: project.stories
+              .filter(
+                (s) => s.sprint === project.sprint.title && s.column === 'done'
+              )
+              .reduce((sum, s) => sum + (s.estimate ?? 0), 0),
+            durationDays: project.sprint.durationDays,
+            currentDay,
+          }}
+          headerAction={
+            <button
+              type="button"
+              onClick={() => onNavigateView('analytics')}
+              className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-md border border-blue-200 bg-blue-50 text-blue-800 hover:bg-blue-100 transition-colors"
+            >
+              Manage Sprints
+              <ArrowRight className="w-3 h-3" />
+            </button>
+          }
+        />
 
         {/* Cumulative Flow Diagram (CFD) */}
         <section className="bg-white border border-slate-200 rounded-xl p-5 space-y-3">

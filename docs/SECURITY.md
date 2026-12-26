@@ -14,7 +14,7 @@
 | **XSS & Safe Rendering** | Zero `dangerouslySetInnerHTML` / `innerHTML` / `eval`; Markdown vault renders strictly via pure React JSX |
 | **URL & Image Sanitization** | `sanitizeExternalUrl()` and `sanitizeImageUrl()` block `javascript:` and unsafe SVG data URIs |
 | **Upload Validation** | `validateImageUpload()` restricts Admin avatar uploads to raster PNG/JPG/WebP/GIF images (max 5 MB) |
-| **Formula-Safe CSV Export** | `neutralizeCsvCell()` prefixes leading `=`, `+`, `-`, `@` characters to block spreadsheet formula injection |
+| **Formula-Safe CSV Export & Import** | `neutralizeCsvCell()` blocks formula injection on export; `parseStoriesCsvImport()` strips formula guards, caps files at 2 MB / 200 rows, whitelists statuses/types/priorities, and logs audit events |
 | **Safe Filenames & Backups** | `sanitizeFilename()` cleans download names; JSON restore enforces a 5 MB cap and structural schema validation |
 | **Sandboxed Print Preview** | `printFullProjectReport()` renders HTML inside a sandboxed `<iframe>` (`allow-same-origin allow-modals`) with full entity escaping |
 | **Webhook SSRF Validation** | `JiraWebhookSimulator.tsx` validates HTTPS target formats and simulates `X-Hub-Signature-256` payloads locally |
