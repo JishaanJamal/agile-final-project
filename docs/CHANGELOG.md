@@ -2,7 +2,10 @@
 
 All notable updates to **Agile Kanban Submission Studio (`agile-final-project`)**.
 
-## Latest — Test Coverage & Automated Test Pass Rate Widget
+## Latest — Burndown Chart Vertical Milestone Line Markers
+- **Vertical Milestone Line Markers & Custom Checkpoints (`src/components/BurndownView.tsx`):** Upgraded the Burndown Chart vertical milestone markers with color-coded full-height lines, collision-free staggered top pill badges (`shortLabel · D{day}`), diamond guideline anchors, baseline ticks, and click-to-pin vertical highlight bands synced across the chart, timeline strip, and breakdown table. Added an inline **Add Checkpoint** builder (with quick presets, day/date selector, accent colors, audit logging, and persistence under `agile-burndown-custom-milestones-v1`).
+
+## Previous — Test Coverage & Automated Test Pass Rate Widget
 - **Test Coverage & Automated Pass Rate (`src/components/TestCoverageWidget.tsx`, `src/components/SprintAnalyticsView.tsx`):** Added a local QA quality widget in **Sprint Analytics → Overview** and a full editable **Quality & Tests** tab tracking Unit, Integration, E2E, and Security suites (`passed`, `failed`, `skipped`, `flaky`, `coverage %`), live **Gherkin AC Verified %**, SVG donut rings and multi-run trend sparkline, configurable quality-gate thresholds, **Log Run** snapshots, and formula-safe CSV export (`agile-test-quality-metrics-v1`).
 
 ## Previous — Enhanced Kanban Spring Settle Physics & Insertion Slot

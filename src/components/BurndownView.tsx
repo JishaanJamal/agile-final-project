@@ -1,13 +1,171 @@
-import React, { useState } from 'react';
-import { Calendar, Download, Maximize2, Minimize2, Plus, Trash2 } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Calendar, Download, Flag, Maximize2, Minimize2, Plus, Trash2, X } from 'lucide-react';
 import { ExportFormat, HistoricalSprint, ProjectState } from '../types/agile';
 import { DEFAULT_HISTORICAL_SPRINTS } from '../data/defaultProject';
 import {
   computeBurndownSeries,
   computeTeamVelocity,
 } from '../utils/rubricAudit';
+import {
+  appendAuditEvent,
+  safeJsonParse,
+  sanitizePlainText,
+} from '../utils/security';
 import { SprintCompletionForecastBadge } from './SprintCompletionForecastBadge';
 import { SprintVelocityChart } from './SprintVelocityChart';
+
+type MilestoneAccent = 'violet' | 'amber' | 'rose' | 'teal' | 'blue';
+
+interface CustomMilestone {
+  id: string;
+  day: number;
+  label: string;
+  shortLabel: string;
+  description: string;
+  color: MilestoneAccent;
+}
+
+interface UnifiedMilestone {
+  id: string;
+  day: number;
+  label: string;
+  shortLabel: string;
+  targetRemaining: number;
+  description: string;
+  status: 'reached' | 'current' | 'upcoming';
+  isCustom: boolean;
+  accent: MilestoneAccent | null;
+}
+
+const CUSTOM_MILESTONES_STORAGE_KEY = 'agile-burndown-custom-milestones-v1';
+
+const ACCENT_STYLES: Record<
+  MilestoneAccent,
+  {
+    label: string;
+    hex: string;
+    pillBg: string;
+    pillBorder: string;
+    bandFill: string;
+    dotClass: string;
+    textClass: string;
+  }
+> = {
+  violet: {
+    label: 'Violet',
+    hex: '#6D28D9',
+    pillBg: '#F5F3FF',
+    pillBorder: '#C4B5FD',
+    bandFill: '#7C3AED',
+    dotClass: 'bg-violet-600',
+    textClass: 'text-violet-700',
+  },
+  amber: {
+    label: 'Amber',
+    hex: '#B45309',
+    pillBg: '#FFFBEB',
+    pillBorder: '#FCD34D',
+    bandFill: '#D97706',
+    dotClass: 'bg-amber-600',
+    textClass: 'text-amber-700',
+  },
+  rose: {
+    label: 'Rose',
+    hex: '#BE123C',
+    pillBg: '#FFF1F2',
+    pillBorder: '#FDA4AF',
+    bandFill: '#E11D48',
+    dotClass: 'bg-rose-600',
+    textClass: 'text-rose-700',
+  },
+  teal: {
+    label: 'Teal',
+    hex: '#0F766E',
+    pillBg: '#F0FDFA',
+    pillBorder: '#5EEAD4',
+    bandFill: '#0D9488',
+    dotClass: 'bg-teal-600',
+    textClass: 'text-teal-700',
+  },
+  blue: {
+    label: 'Blue',
+    hex: '#1D4ED8',
+    pillBg: '#EFF6FF',
+    pillBorder: '#93C5FD',
+    bandFill: '#2563EB',
+    dotClass: 'bg-blue-600',
+    textClass: 'text-blue-700',
+  },
+};
+
+const QUICK_CHECKPOINT_PRESETS: Array<{
+  label: string;
+  shortLabel: string;
+  description: string;
+  color: MilestoneAccent;
+}> = [
+  {
+    label: 'Design Review',
+    shortLabel: 'Design Rev',
+    description: 'UX sign-off on sprint screens',
+    color: 'violet',
+  },
+  {
+    label: 'API Freeze',
+    shortLabel: 'API Freeze',
+    description: 'Lock endpoint contracts & mocks',
+    color: 'amber',
+  },
+  {
+    label: 'Demo Dry-Run',
+    shortLabel: 'Dry-Run',
+    description: 'Internal rehearsal before Sprint Review',
+    color: 'teal',
+  },
+];
+
+function loadCustomMilestones(durationDays: number): CustomMilestone[] {
+  try {
+    const raw = localStorage.getItem(CUSTOM_MILESTONES_STORAGE_KEY);
+    const parsed = safeJsonParse<unknown>(raw, []);
+    if (!Array.isArray(parsed)) return [];
+    const maxDay = Math.max(2, durationDays);
+    return parsed
+      .filter(
+        (item): item is Record<string, unknown> =>
+          Boolean(item) && typeof item === 'object'
+      )
+      .map((item, idx) => {
+        const rawColor = String(item.color ?? 'violet');
+        const color: MilestoneAccent =
+          rawColor in ACCENT_STYLES
+            ? (rawColor as MilestoneAccent)
+            : 'violet';
+        const label = sanitizePlainText(String(item.label ?? ''), 48).trim();
+        const shortLabel = sanitizePlainText(
+          String(item.shortLabel ?? label.slice(0, 12)),
+          14
+        ).trim();
+        const description = sanitizePlainText(
+          String(item.description ?? ''),
+          120
+        ).trim();
+        const dayNum = Math.round(Number(item.day));
+        return {
+          id: sanitizePlainText(String(item.id ?? `cm-${idx}`), 48),
+          day: Math.min(maxDay, Math.max(1, Number.isFinite(dayNum) ? dayNum : 2)),
+          label,
+          shortLabel: shortLabel || label.slice(0, 12) || 'Check',
+          description: description || 'Custom project checkpoint',
+          color,
+        };
+      })
+      .filter((item) => item.label.length > 0)
+      .slice(0, 12);
+  } catch {
+    return [];
+  }
+}
 
 interface BurndownViewProps {
   project: ProjectState;
@@ -44,6 +202,31 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
   const [milestoneTableMode, setMilestoneTableMode] = useState<
     'milestones' | 'daily'
   >('milestones');
+  const [pinnedMilestoneId, setPinnedMilestoneId] = useState<string | null>(
+    null
+  );
+  const [customMilestones, setCustomMilestones] = useState<CustomMilestone[]>(
+    () => loadCustomMilestones(project.sprint.durationDays)
+  );
+  const [customFormOpen, setCustomFormOpen] = useState(false);
+  const [newMsDay, setNewMsDay] = useState(() =>
+    Math.max(2, Math.min(project.sprint.durationDays - 1, project.sprint.currentDay + 1))
+  );
+  const [newMsLabel, setNewMsLabel] = useState('');
+  const [newMsShortLabel, setNewMsShortLabel] = useState('');
+  const [newMsDesc, setNewMsDesc] = useState('');
+  const [newMsColor, setNewMsColor] = useState<MilestoneAccent>('violet');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        CUSTOM_MILESTONES_STORAGE_KEY,
+        JSON.stringify(customMilestones)
+      );
+    } catch {
+      // Ignore storage quota issues gracefully
+    }
+  }, [customMilestones]);
 
   const {
     totalPoints,
@@ -56,6 +239,145 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
     milestones,
     series,
   } = computeBurndownSeries(project);
+
+  const allMilestones = useMemo<UnifiedMilestone[]>(() => {
+    const duration = Math.max(2, project.sprint.durationDays);
+    const idealAt = (d: number) =>
+      Number((totalPoints - ((d - 1) / (duration - 1)) * totalPoints).toFixed(1));
+    const statusFor = (d: number): UnifiedMilestone['status'] =>
+      d < project.sprint.currentDay
+        ? 'reached'
+        : d === project.sprint.currentDay
+          ? 'current'
+          : 'upcoming';
+
+    const builtIn: UnifiedMilestone[] = milestones.map((m) => ({
+      ...m,
+      isCustom: false,
+      accent: null,
+    }));
+
+    const custom: UnifiedMilestone[] = customMilestones.map((cm) => {
+      const clampedDay = Math.min(duration, Math.max(1, cm.day));
+      return {
+        id: cm.id,
+        day: clampedDay,
+        label: cm.label,
+        shortLabel: cm.shortLabel,
+        targetRemaining: idealAt(clampedDay),
+        description: cm.description,
+        status: statusFor(clampedDay),
+        isCustom: true,
+        accent: cm.color,
+      };
+    });
+
+    return [...builtIn, ...custom].sort((a, b) => {
+      if (a.day !== b.day) return a.day - b.day;
+      return Number(a.isCustom) - Number(b.isCustom);
+    });
+  }, [
+    milestones,
+    customMilestones,
+    project.sprint.durationDays,
+    project.sprint.currentDay,
+    totalPoints,
+  ]);
+
+  const getMilestoneColors = (ms: UnifiedMilestone) => {
+    if (ms.isCustom && ms.accent) {
+      const a = ACCENT_STYLES[ms.accent];
+      return {
+        line: a.hex,
+        pillBg: a.pillBg,
+        pillBorder: a.pillBorder,
+        bandFill: a.bandFill,
+        text: a.hex,
+        badgeClass: a.textClass,
+      };
+    }
+    if (ms.status === 'reached') {
+      return {
+        line: '#047857',
+        pillBg: '#ECFDF5',
+        pillBorder: '#6EE7B7',
+        bandFill: '#059669',
+        text: '#047857',
+        badgeClass: 'text-emerald-700',
+      };
+    }
+    if (ms.status === 'current') {
+      return {
+        line: '#1D4ED8',
+        pillBg: '#EFF6FF',
+        pillBorder: '#93C5FD',
+        bandFill: '#2563EB',
+        text: '#1D4ED8',
+        badgeClass: 'text-blue-700',
+      };
+    }
+    return {
+      line: '#475569',
+      pillBg: '#F8FAFC',
+      pillBorder: '#CBD5E1',
+      bandFill: '#64748B',
+      text: '#334155',
+      badgeClass: 'text-slate-600',
+    };
+  };
+
+  const handleAddCustomMilestone = (e: React.FormEvent) => {
+    e.preventDefault();
+    const label = sanitizePlainText(newMsLabel, 48).trim();
+    if (!label) return;
+    const clampedDay = Math.min(
+      Math.max(2, project.sprint.durationDays),
+      Math.max(1, Math.round(newMsDay))
+    );
+    const shortLabel =
+      sanitizePlainText(newMsShortLabel, 14).trim() || label.slice(0, 11);
+    const description =
+      sanitizePlainText(newMsDesc, 120).trim() || 'Custom project checkpoint';
+    const next: CustomMilestone = {
+      id: `custom-ms-${Date.now()}`,
+      day: clampedDay,
+      label,
+      shortLabel,
+      description,
+      color: newMsColor,
+    };
+    setCustomMilestones((prev) => [...prev.slice(-11), next]);
+    setPinnedMilestoneId(next.id);
+    setShowMilestones(true);
+    setNewMsLabel('');
+    setNewMsShortLabel('');
+    setNewMsDesc('');
+    setCustomFormOpen(false);
+    appendAuditEvent({
+      actor: project.githubUsername,
+      category: 'workflow',
+      action: 'burndown_milestone_added',
+      detail: `Added checkpoint "${label}" on Day ${clampedDay}.`,
+      severity: 'info',
+    });
+  };
+
+  const handleDeleteCustomMilestone = (id: string) => {
+    const removed = customMilestones.find((m) => m.id === id);
+    setCustomMilestones((prev) => prev.filter((m) => m.id !== id));
+    if (pinnedMilestoneId === id) {
+      setPinnedMilestoneId(null);
+    }
+    if (removed) {
+      appendAuditEvent({
+        actor: project.githubUsername,
+        category: 'workflow',
+        action: 'burndown_milestone_removed',
+        detail: `Removed checkpoint "${removed.label}" (Day ${removed.day}).`,
+        severity: 'info',
+      });
+    }
+  };
 
   const pastSprints = project.historicalSprints ?? DEFAULT_HISTORICAL_SPRINTS;
   const velocity = computeTeamVelocity(
@@ -106,13 +428,13 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
     return utc.toISOString().slice(0, 10);
   };
 
-  // SVG Chart Geometry (generous top margin for milestone marker labels)
+  // SVG Chart Geometry (generous top headroom for staggered vertical milestone pill markers)
   const width = 940;
-  const height = 428;
+  const height = 456;
   const padLeft = 58;
   const padRight = 56;
-  const padTop = 52;
-  const padBottom = 46;
+  const padTop = 76;
+  const padBottom = 48;
   const chartW = width - padLeft - padRight;
   const chartH = height - padTop - padBottom;
 
@@ -196,10 +518,22 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
         )
       : 0;
 
+  const pinnedMilestone =
+    pinnedMilestoneId !== null
+      ? allMilestones.find((m) => m.id === pinnedMilestoneId) ?? null
+      : null;
   const activeHoverPoint =
-    hoveredDay !== null ? series.find((s) => s.day === hoveredDay) : null;
-  const activeHoverMilestone =
-    hoveredDay !== null ? milestones.find((m) => m.day === hoveredDay) : null;
+    hoveredDay !== null
+      ? series.find((s) => s.day === hoveredDay)
+      : pinnedMilestone
+        ? series.find((s) => s.day === pinnedMilestone.day) ?? null
+        : null;
+  const activeHoverMilestones =
+    hoveredDay !== null
+      ? allMilestones.filter((m) => m.day === hoveredDay)
+      : pinnedMilestone
+        ? [pinnedMilestone]
+        : [];
 
   const forecastStatusText =
     remainingPoints === 0
@@ -368,12 +702,21 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
                 </span>
               )}
               {showMilestones && (
-                <span className="inline-flex items-center gap-2 text-slate-700 font-medium">
-                  <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-                    <polygon points="5,0 10,5 5,10 0,5" fill="#0F172A" />
-                  </svg>
-                  Milestone
-                </span>
+                <>
+                  <span className="inline-flex items-center gap-1.5 text-slate-700 font-medium">
+                    <span className="w-0 h-3.5 border-l-2 border-dashed border-emerald-700 inline-block" />
+                    <svg width="9" height="9" viewBox="0 0 10 10" aria-hidden="true">
+                      <polygon points="5,0 10,5 5,10 0,5" fill="#047857" />
+                    </svg>
+                    Checkpoint
+                  </span>
+                  {customMilestones.length > 0 && (
+                    <span className="inline-flex items-center gap-1.5 text-violet-700 font-medium">
+                      <Flag className="w-3 h-3" />
+                      Custom ({customMilestones.length})
+                    </span>
+                  )}
+                </>
               )}
             </div>
 
@@ -519,73 +862,159 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
                 Remaining Story Points
               </text>
 
-              {/* Milestone Vertical Guide Lines & Top Diamond Markers */}
+              {/* Vertical Milestone Checkpoint Line Markers & Staggered Top Pill Badges */}
               {showMilestones &&
-                milestones.map((ms) => {
-                  const idx = series.findIndex((s) => s.day === ms.day);
-                  if (idx < 0) return null;
-                  const x = xForIndex(idx);
-                  const markerColor =
-                    ms.status === 'reached'
-                      ? '#047857'
-                      : ms.status === 'current'
-                        ? '#1D4ED8'
-                        : '#475569';
-                  const idealY = yForValue(ms.targetRemaining);
-                  const textAnchor =
-                    idx === 0
-                      ? 'start'
-                      : idx === series.length - 1
-                        ? 'end'
-                        : 'middle';
-                  const labelX =
-                    idx === 0 ? x - 2 : idx === series.length - 1 ? x + 2 : x;
+                (() => {
+                  const placedByRow: Array<Array<{ left: number; right: number }>> = [
+                    [],
+                    [],
+                    [],
+                  ];
+                  const laidOut = allMilestones
+                    .map((ms) => {
+                      const idx = series.findIndex((s) => s.day === ms.day);
+                      if (idx < 0) return null;
+                      const x = xForIndex(idx);
+                      const labelText = `${ms.shortLabel} · D${ms.day}`;
+                      const pillW = Math.max(
+                        62,
+                        Math.min(118, Math.round(labelText.length * 6 + 16))
+                      );
+                      const rawLeft = x - pillW / 2;
+                      const clampedLeft = Math.max(
+                        padLeft - 6,
+                        Math.min(width - padRight + 6 - pillW, rawLeft)
+                      );
+                      const pillRight = clampedLeft + pillW;
 
-                  return (
-                    <g key={ms.id}>
-                      <line
-                        x1={x}
-                        y1={padTop - 10}
-                        x2={x}
-                        y2={padTop + chartH}
-                        stroke={markerColor}
-                        strokeOpacity={ms.status === 'upcoming' ? 0.25 : 0.35}
-                        strokeWidth="1"
-                        strokeDasharray="3 3"
-                      />
-                      {/* Top milestone badge label */}
-                      <text
-                        x={labelX}
-                        y={padTop - 26}
-                        textAnchor={textAnchor}
-                        className="font-sans text-[10px] font-semibold"
-                        fill={markerColor}
-                      >
-                        {ms.shortLabel}
-                      </text>
-                      <text
-                        x={labelX}
-                        y={padTop - 15}
-                        textAnchor={textAnchor}
-                        className="font-mono text-[9px] fill-slate-500"
-                      >
-                        D{ms.day} · {ms.targetRemaining}p
-                      </text>
-                      {/* Diamond marker on ideal guideline */}
-                      <polygon
-                        points={`${x},${idealY - 5.5} ${x + 5.5},${idealY} ${x},${idealY + 5.5} ${x - 5.5},${idealY}`}
-                        fill={markerColor}
-                        stroke="#FFFFFF"
-                        strokeWidth="1.5"
-                      />
-                      {/* Anchor dot at top of milestone line */}
-                      <polygon
-                        points={`${x},${padTop - 12} ${x + 3.5},${padTop - 8.5} ${x},${padTop - 5} ${x - 3.5},${padTop - 8.5}`}
-                        fill={markerColor}
-                      />
-                    </g>
+                      let row = 0;
+                      while (row < 2) {
+                        const overlaps = placedByRow[row].some(
+                          (slot) =>
+                            !(pillRight + 6 <= slot.left || clampedLeft - 6 >= slot.right)
+                        );
+                        if (!overlaps) break;
+                        row += 1;
+                      }
+                      placedByRow[row].push({ left: clampedLeft, right: pillRight });
+                      return { ms, idx, x, labelText, pillW, clampedLeft, row };
+                    })
+                    .filter((item): item is NonNullable<typeof item> => item !== null);
+
+                  return laidOut.map(
+                    ({ ms, x, labelText, pillW, clampedLeft, row }) => {
+                      const colors = getMilestoneColors(ms);
+                      const idealY = yForValue(ms.targetRemaining);
+                      const isPinned = pinnedMilestoneId === ms.id;
+                      const isDayHovered = hoveredDay === ms.day;
+                      const isActive = isPinned || isDayHovered;
+                      const pillH = 19;
+                      const pillY = padTop - 28 - row * 23;
+                      const connectorTopY = pillY + pillH;
+
+                      return (
+                        <g
+                          key={ms.id}
+                          onMouseEnter={() => setHoveredDay(ms.day)}
+                          onMouseLeave={() => setHoveredDay(null)}
+                          onClick={() =>
+                            setPinnedMilestoneId((prev) =>
+                              prev === ms.id ? null : ms.id
+                            )
+                          }
+                          className="cursor-pointer"
+                          role="button"
+                          tabIndex={0}
+                          aria-label={`Milestone ${ms.label} on Day ${ms.day}, target ${ms.targetRemaining} points`}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setPinnedMilestoneId((prev) =>
+                                prev === ms.id ? null : ms.id
+                              );
+                            }
+                          }}
+                        >
+                          {/* Subtle vertical highlight band when active or pinned */}
+                          {isActive && (
+                            <rect
+                              x={x - 10}
+                              y={padTop}
+                              width={20}
+                              height={chartH}
+                              fill={colors.bandFill}
+                              fillOpacity={isPinned ? 0.12 : 0.08}
+                              rx="2"
+                            />
+                          )}
+
+                          {/* Vertical checkpoint line spanning pill tag to baseline */}
+                          <line
+                            x1={x}
+                            y1={connectorTopY}
+                            x2={x}
+                            y2={padTop + chartH}
+                            stroke={colors.line}
+                            strokeOpacity={
+                              isActive
+                                ? 0.9
+                                : ms.isCustom
+                                  ? 0.65
+                                  : ms.status === 'upcoming'
+                                    ? 0.42
+                                    : 0.6
+                            }
+                            strokeWidth={isActive ? 2.25 : ms.isCustom ? 1.75 : 1.5}
+                            strokeDasharray={
+                              ms.status === 'reached' || isPinned
+                                ? undefined
+                                : ms.isCustom
+                                  ? '6 3'
+                                  : '4 3'
+                            }
+                          />
+
+                          {/* Rounded pill label badge */}
+                          <rect
+                            x={clampedLeft}
+                            y={pillY}
+                            width={pillW}
+                            height={pillH}
+                            rx="5"
+                            fill={isActive ? colors.line : colors.pillBg}
+                            stroke={isActive ? colors.line : colors.pillBorder}
+                            strokeWidth={isPinned ? 1.6 : 1.1}
+                          />
+                          <text
+                            x={clampedLeft + pillW / 2}
+                            y={pillY + 13}
+                            textAnchor="middle"
+                            className="font-mono text-[9.5px] font-semibold select-none"
+                            fill={isActive ? '#FFFFFF' : colors.text}
+                          >
+                            {labelText}
+                          </text>
+
+                          {/* Diamond anchor marker on ideal guideline */}
+                          <polygon
+                            points={`${x},${idealY - (isActive ? 7 : 5.5)} ${x + (isActive ? 7 : 5.5)},${idealY} ${x},${idealY + (isActive ? 7 : 5.5)} ${x - (isActive ? 7 : 5.5)},${idealY}`}
+                            fill={colors.line}
+                            stroke="#FFFFFF"
+                            strokeWidth="1.75"
+                          />
+
+                          {/* Bottom tick diamond resting cleanly on the X-axis baseline */}
+                          <polygon
+                            points={`${x},${padTop + chartH - 4} ${x + 4},${padTop + chartH} ${x},${padTop + chartH + 4} ${x - 4},${padTop + chartH}`}
+                            fill={colors.line}
+                            stroke="#FFFFFF"
+                            strokeWidth="1"
+                          />
+                        </g>
+                      );
+                    }
                   );
-                })}
+                })()}
 
               {/* X-Axis Labels & Current Day Marker */}
               {series.map((pt, i) => {
@@ -767,11 +1196,21 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
                   <span className="font-semibold text-slate-900">
                     {activeHoverPoint.label}
                   </span>
-                  {activeHoverMilestone && (
+                  {activeHoverMilestones.length > 0 && (
                     <>
                       <span aria-hidden="true">·</span>
-                      <span className="font-semibold text-slate-800">
-                        Milestone: {activeHoverMilestone.label}
+                      <span className="inline-flex items-center gap-1.5 font-semibold text-slate-800">
+                        <Flag className="w-3 h-3 text-slate-500" />
+                        {activeHoverMilestones.map((m) => m.label).join(', ')}
+                        {pinnedMilestone && hoveredDay === null && (
+                          <button
+                            type="button"
+                            onClick={() => setPinnedMilestoneId(null)}
+                            className="ml-1 inline-flex items-center gap-0.5 text-[10.5px] font-normal text-slate-500 hover:text-slate-800 underline"
+                          >
+                            Unpin
+                          </button>
+                        )}
                       </span>
                     </>
                   )}
@@ -859,45 +1298,274 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
             </div>
           </div>
 
-          {/* Compact Sprint Milestones Timeline Strip */}
+          {/* Compact Sprint Milestones Timeline Strip + Custom Checkpoint Builder */}
           {showMilestones && (
-            <div className="mt-4 pt-4 border-t border-slate-200 grid grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
-              {milestones.map((ms) => (
-                <div key={ms.id} className="space-y-0.5">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-slate-900 truncate">
-                      {ms.label}
+            <div className="mt-4 pt-4 border-t border-slate-200 space-y-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 text-slate-700">
+                  <Flag className="w-3.5 h-3.5 text-slate-500" />
+                  <span className="font-semibold text-slate-900">
+                    Sprint Checkpoint Markers
+                  </span>
+                  <span className="text-[11px] text-slate-500 tabular-nums">
+                    {milestones.length} built-in
+                    {customMilestones.length > 0
+                      ? ` · ${customMilestones.length} custom`
+                      : ''}
+                  </span>
+                  {pinnedMilestone && (
+                    <span className="text-[11px] text-blue-700 font-medium">
+                      · Pinned: {pinnedMilestone.label} (Day {pinnedMilestone.day})
                     </span>
-                    <span className="font-mono text-[11px] text-slate-500 tabular-nums shrink-0">
-                      Day {ms.day}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
-                    <span className="font-mono text-slate-700">
-                      Target {ms.targetRemaining} pts
-                    </span>
-                    <span aria-hidden="true" className="text-slate-300">
-                      ·
-                    </span>
-                    <span
-                      className={
-                        ms.status === 'reached'
-                          ? 'text-emerald-700 font-medium'
-                          : ms.status === 'current'
-                            ? 'text-blue-700 font-medium'
-                            : 'text-slate-500'
-                      }
-                    >
-                      {ms.status === 'reached'
-                        ? 'Passed'
-                        : ms.status === 'current'
-                          ? 'Today'
-                          : 'Upcoming'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-slate-500">{ms.description}</p>
+                  )}
                 </div>
-              ))}
+
+                {!screenshotMode && (
+                  <button
+                    type="button"
+                    onClick={() => setCustomFormOpen((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 text-[11px] font-medium text-slate-700 bg-white border border-slate-300 rounded-md hover:bg-slate-50 transition-colors"
+                  >
+                    {customFormOpen ? (
+                      <>
+                        <X className="w-3 h-3" />
+                        Close
+                      </>
+                    ) : (
+                      <>
+                        <Plus className="w-3 h-3" />
+                        Add Checkpoint
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+
+              {customFormOpen && !screenshotMode && (
+                <form
+                  onSubmit={handleAddCustomMilestone}
+                  className="p-3.5 bg-slate-50 border border-slate-200 rounded-md space-y-3 text-xs"
+                >
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-slate-500 mr-1">
+                      Quick presets:
+                    </span>
+                    {QUICK_CHECKPOINT_PRESETS.map((preset) => (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          setNewMsLabel(preset.label);
+                          setNewMsShortLabel(preset.shortLabel);
+                          setNewMsDesc(preset.description);
+                          setNewMsColor(preset.color);
+                        }}
+                        className="px-2 py-0.5 text-[11px] bg-white border border-slate-200 rounded text-slate-700 hover:border-slate-300 hover:bg-slate-100 transition-colors"
+                      >
+                        {preset.label}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                    <label className="sm:col-span-2 block">
+                      <span className="block text-[11px] text-slate-600 mb-1">
+                        Day
+                      </span>
+                      <select
+                        value={newMsDay}
+                        onChange={(e) => setNewMsDay(Number(e.target.value))}
+                        className="w-full px-2 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono text-slate-900"
+                      >
+                        {Array.from(
+                          { length: Math.max(2, project.sprint.durationDays) },
+                          (_, i) => i + 1
+                        ).map((day) => (
+                          <option key={day} value={day}>
+                            Day {day} ({dateForSprintDay(day).slice(5)})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+
+                    <label className="sm:col-span-3 block">
+                      <span className="block text-[11px] text-slate-600 mb-1">
+                        Checkpoint Name
+                      </span>
+                      <input
+                        type="text"
+                        required
+                        maxLength={48}
+                        value={newMsLabel}
+                        onChange={(e) => setNewMsLabel(e.target.value)}
+                        placeholder="e.g. Design Review"
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-900"
+                      />
+                    </label>
+
+                    <label className="sm:col-span-2 block">
+                      <span className="block text-[11px] text-slate-600 mb-1">
+                        Marker Tag
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={14}
+                        value={newMsShortLabel}
+                        onChange={(e) => setNewMsShortLabel(e.target.value)}
+                        placeholder="Auto"
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs font-mono text-slate-900"
+                      />
+                    </label>
+
+                    <label className="sm:col-span-3 block">
+                      <span className="block text-[11px] text-slate-600 mb-1">
+                        Note
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={120}
+                        value={newMsDesc}
+                        onChange={(e) => setNewMsDesc(e.target.value)}
+                        placeholder="What must be ready on this day"
+                        className="w-full px-2.5 py-1.5 bg-white border border-slate-300 rounded text-xs text-slate-900"
+                      />
+                    </label>
+
+                    <div className="sm:col-span-2 flex flex-col justify-between">
+                      <span className="block text-[11px] text-slate-600 mb-1">
+                        Line Color
+                      </span>
+                      <div className="flex items-center gap-1.5 h-[30px]">
+                        {(Object.keys(ACCENT_STYLES) as MilestoneAccent[]).map(
+                          (colorKey) => (
+                            <button
+                              key={colorKey}
+                              type="button"
+                              aria-label={`${ACCENT_STYLES[colorKey].label} marker`}
+                              onClick={() => setNewMsColor(colorKey)}
+                              className={`w-5 h-5 rounded-full ${ACCENT_STYLES[colorKey].dotClass} transition-transform ${
+                                newMsColor === colorKey
+                                  ? 'ring-2 ring-offset-1 ring-slate-900 scale-110'
+                                  : 'opacity-70 hover:opacity-100'
+                              }`}
+                            />
+                          )
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setCustomFormOpen(false)}
+                      className="px-3 py-1.5 text-xs text-slate-600 hover:text-slate-900"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-medium text-white bg-slate-900 rounded-md hover:bg-slate-800 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add Marker
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+                {allMilestones.map((ms) => {
+                  const colors = getMilestoneColors(ms);
+                  const isPinned = pinnedMilestoneId === ms.id;
+                  const isHighlighted = hoveredDay === ms.day || isPinned;
+                  return (
+                    <div
+                      key={ms.id}
+                      onMouseEnter={() => setHoveredDay(ms.day)}
+                      onMouseLeave={() => setHoveredDay(null)}
+                      onClick={() =>
+                        setPinnedMilestoneId((prev) =>
+                          prev === ms.id ? null : ms.id
+                        )
+                      }
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setPinnedMilestoneId((prev) =>
+                            prev === ms.id ? null : ms.id
+                          );
+                        }
+                      }}
+                      className={`group p-2.5 rounded-md border transition-colors cursor-pointer space-y-0.5 ${
+                        isPinned
+                          ? 'bg-slate-50 border-slate-400'
+                          : isHighlighted
+                            ? 'bg-slate-50/80 border-slate-300'
+                            : 'bg-white border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 min-w-0">
+                          <svg
+                            width="9"
+                            height="9"
+                            viewBox="0 0 10 10"
+                            aria-hidden="true"
+                            className="shrink-0"
+                          >
+                            <polygon
+                              points="5,0 10,5 5,10 0,5"
+                              fill={colors.line}
+                            />
+                          </svg>
+                          <span className="truncate">{ms.label}</span>
+                        </span>
+                        <div className="flex items-center gap-1 shrink-0">
+                          <span className="font-mono text-[11px] text-slate-500 tabular-nums">
+                            Day {ms.day}
+                          </span>
+                          {ms.isCustom && !screenshotMode && (
+                            <button
+                              type="button"
+                              aria-label={`Remove ${ms.label} milestone`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteCustomMilestone(ms.id);
+                              }}
+                              className="p-0.5 text-slate-400 hover:text-rose-600 rounded transition-colors"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-1.5 text-[11px] tabular-nums">
+                        <span className="font-mono text-slate-700">
+                          Target {ms.targetRemaining} pts
+                        </span>
+                        <span aria-hidden="true" className="text-slate-300">
+                          ·
+                        </span>
+                        <span className={`font-medium ${colors.badgeClass}`}>
+                          {ms.status === 'reached'
+                            ? 'Passed'
+                            : ms.status === 'current'
+                              ? 'Today'
+                              : ms.isCustom
+                                ? 'Custom'
+                                : 'Upcoming'}
+                        </span>
+                      </div>
+                      <p className="text-[11px] text-slate-500 truncate">
+                        {ms.description}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>
@@ -928,7 +1596,7 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
                       : 'text-slate-500 hover:text-slate-800'
                   }`}
                 >
-                  Key Milestones ({milestones.length})
+                  Key Milestones ({allMilestones.length})
                 </button>
                 <button
                   type="button"
@@ -963,7 +1631,7 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 text-xs">
-                  {milestones.map((ms) => {
+                  {allMilestones.map((ms) => {
                     const pt = series.find((s) => s.day === ms.day);
                     const targetDonePts = Number(
                       Math.max(0, totalPoints - ms.targetRemaining).toFixed(1)
@@ -987,20 +1655,21 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
                             (s.completedDay ?? project.sprint.currentDay) <=
                             ms.day
                         ).length;
-                    const markerColor =
-                      ms.status === 'reached'
-                        ? '#047857'
-                        : ms.status === 'current'
-                          ? '#1D4ED8'
-                          : '#64748B';
-                    const isHighlighted = hoveredDay === ms.day;
+                    const colors = getMilestoneColors(ms);
+                    const isHighlighted =
+                      hoveredDay === ms.day || pinnedMilestoneId === ms.id;
 
                     return (
                       <tr
                         key={ms.id}
                         onMouseEnter={() => setHoveredDay(ms.day)}
                         onMouseLeave={() => setHoveredDay(null)}
-                        className={`transition-colors ${
+                        onClick={() =>
+                          setPinnedMilestoneId((prev) =>
+                            prev === ms.id ? null : ms.id
+                          )
+                        }
+                        className={`transition-colors cursor-pointer ${
                           isHighlighted
                             ? 'bg-slate-100/80'
                             : ms.status === 'current'
@@ -1019,12 +1688,19 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
                             >
                               <polygon
                                 points="5,0 10,5 5,10 0,5"
-                                fill={markerColor}
+                                fill={colors.line}
                               />
                             </svg>
                             <div className="min-w-0">
-                              <div className="font-semibold text-slate-900">
-                                {ms.label}
+                              <div className="flex items-center gap-1.5 font-semibold text-slate-900">
+                                <span>{ms.label}</span>
+                                {ms.isCustom && (
+                                  <span
+                                    className={`text-[10px] font-medium px-1.5 py-0.5 rounded border border-current/20 ${colors.badgeClass}`}
+                                  >
+                                    Custom
+                                  </span>
+                                )}
                               </div>
                               <div className="text-[11px] text-slate-500">
                                 {ms.description}
@@ -1093,20 +1769,37 @@ export const BurndownView: React.FC<BurndownViewProps> = ({
                         <td className="py-3 px-3 text-right font-mono text-slate-700 tabular-nums whitespace-nowrap">
                           {storiesDoneByDay !== null ? storiesDoneByDay : '—'}
                         </td>
-                        <td
-                          className={`py-3 px-6 text-right font-medium whitespace-nowrap ${
-                            ms.status === 'reached'
-                              ? 'text-emerald-700'
-                              : ms.status === 'current'
-                                ? 'text-blue-700'
-                                : 'text-slate-500'
-                          }`}
-                        >
-                          {ms.status === 'reached'
-                            ? 'Passed'
-                            : ms.status === 'current'
-                              ? 'Today'
-                              : 'Upcoming'}
+                        <td className="py-3 px-6 text-right font-medium whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <span
+                              className={
+                                ms.status === 'reached'
+                                  ? 'text-emerald-700'
+                                  : ms.status === 'current'
+                                    ? 'text-blue-700'
+                                    : 'text-slate-500'
+                              }
+                            >
+                              {ms.status === 'reached'
+                                ? 'Passed'
+                                : ms.status === 'current'
+                                  ? 'Today'
+                                  : 'Upcoming'}
+                            </span>
+                            {ms.isCustom && !screenshotMode && (
+                              <button
+                                type="button"
+                                aria-label={`Delete ${ms.label}`}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleDeleteCustomMilestone(ms.id);
+                                }}
+                                className="p-0.5 text-slate-400 hover:text-rose-600 rounded transition-colors"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );
