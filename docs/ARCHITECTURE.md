@@ -58,9 +58,11 @@
 │       ├── SprintCapacityPlanner.tsx # Backwards-compatible wrapper for SprintCapacityCalculator
 │       ├── DailyStandupTimer.tsx     # 15m standup countdown ring, Web Audio chimes & random speaker picker
 │       ├── MonteCarloForecastWidget.tsx # Seeded Monte Carlo velocity simulation & S-curve
-│       ├── SprintAnalyticsView.tsx   # Velocity Trends, CFD, Cycle/WIP, Replay & Monte Carlo tabs
+│       ├── SprintAnalyticsView.tsx   # Velocity, Capacity, Quality & Tests, CFD, Cycle/WIP, Replay & Monte Carlo
+│       ├── TestCoverageWidget.tsx    # Code coverage, automated test pass rate & Gherkin AC quality gate
 │       ├── ReportsView.tsx           # Reports with SprintVelocityChart, CFD & breakdowns
 │       ├── BurndownView.tsx          # Sprint burndown chart, milestones & PNG/JPEG export
+│       ├── SprintCompletionForecastBadge.tsx # Real-time final velocity & completion forecast badge
 │       ├── JiraSoftwareHub.tsx       # Nested Jira Software, Product Discovery & Pro suite
 │       ├── JiraExtendedViews.tsx     # List (inline/bulk), Calendar, Forms, Automation, People, Apps, Settings
 │       ├── JiraWebhookSimulator.tsx  # Simulated webhook triggers for Slack & Email notifications

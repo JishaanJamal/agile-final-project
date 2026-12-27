@@ -2,7 +2,16 @@
 
 All notable updates to **Agile Kanban Submission Studio (`agile-final-project`)**.
 
-## Latest — Daily Standup Countdown Timer & Random Speaker Selector
+## Latest — Test Coverage & Automated Test Pass Rate Widget
+- **Test Coverage & Automated Pass Rate (`src/components/TestCoverageWidget.tsx`, `src/components/SprintAnalyticsView.tsx`):** Added a local QA quality widget in **Sprint Analytics → Overview** and a full editable **Quality & Tests** tab tracking Unit, Integration, E2E, and Security suites (`passed`, `failed`, `skipped`, `flaky`, `coverage %`), live **Gherkin AC Verified %**, SVG donut rings and multi-run trend sparkline, configurable quality-gate thresholds, **Log Run** snapshots, and formula-safe CSV export (`agile-test-quality-metrics-v1`).
+
+## Previous — Enhanced Kanban Spring Settle Physics & Insertion Slot
+- **True Under-Damped Drop Spring & Insertion Preview (`src/components/KanbanBoard.tsx`):** Removed competing `AnimatePresence` exit wrappers around `layoutId` cards so cross-column FLIP glides run unimpeded. Replaced the fixed-duration drop keyframe tween with a true impulse-released under-damped spring (`CARD_DROP_SETTLE_SPRING`: natural overshoot, directional tilt, and column-aware **emerald** glow on **Done** / **blue** glow elsewhere), plus a dynamic in-column insertion slot that parts neighboring cards as you hover between them.
+
+## Previous — AI Sprint Completion Forecast Badge
+- **AI Sprint Completion Forecast Badge (`src/components/SprintCompletionForecastBadge.tsx`, `src/components/BurndownView.tsx`):** Added an interactive forecast badge in the Burndown Chart header that blends recency-weighted historical completion rates with live sprint burn pace (dynamically shifting weight toward live pace as the sprint progresses) to estimate final velocity, ±1σ confidence range, carryover points, on-time finish probability, and an actionable recommendation inside an expandable popover.
+
+## Previous — Daily Standup Countdown Timer & Random Speaker Selector
 - **Daily Standup Timer (`src/components/DailyStandupTimer.tsx`):** Added an interactive **Daily Standup** view under **Agile Ceremonies** featuring a 15-minute SVG countdown ring (`10m` / `15m` / `20m` presets, `-1m` / `+1m` adjusters, per-speaker timebox), Web Audio API sound notifications (1-minute warning, speaker handoff chime, completion triad, mute & test chime controls), roulette-animated random speaker selector (absent toggle, spoken-duration tracking, auto-loaded team roster), live board blockers panel, and copyable Parking Lot notes.
 
 ## Previous — Dedicated Sprint Capacity Calculator

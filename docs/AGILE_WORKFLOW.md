@@ -15,8 +15,8 @@
 The Kanban board (`src/components/KanbanBoard.tsx`) uses **Framer Motion (`motion/react`)** spring physics wrapped in `<MotionConfig reducedMotion="user">` and `<LayoutGroup>`:
 
 - **Cross-column `layoutId` spring flight:** Moving an issue via drag-and-drop, keyboard arrows (`←` / `→` or `[` / `]`), or quick-move buttons (`‹` / `›`) smoothly glides the card into its destination column with calibrated spring physics (`CARD_LAYOUT_SPRING`).
-- **Directional drop settle & glow:** Cards land with a directional tilt impulse (`left → right` vs `right → left`), elastic vertical bounce, and soft glowing confirmation ring.
-- **Magnetic column highlight & sliding accent bar:** Eligible drop columns lift smoothly (`COLUMN_SPRING`) while a shared `layoutId` top gradient accent bar glides across columns as you drag.
+- **Directional under-damped spring settle & Done glow:** Dropped cards launch from an impulse pose (`scale: 1.06`, directional tilt, `-10px` lift) into a real under-damped spring (`CARD_DROP_SETTLE_SPRING`) with natural overshoot and decay—glowing **emerald** when landing in **Done** and **blue** in active columns.
+- **Magnetic column highlight & dynamic insertion slot:** Eligible drop columns lift smoothly (`COLUMN_SPRING`) with a gliding top accent bar while hovering between cards parts neighboring cards with a spring-animated insertion indicator showing where the dropped card will land.
 - **Rich animated drop slot:** `<AnimatePresence>` expands an elastic drop target showing a pulsing indicator, destination name, dragged issue key, and story points.
 - **Live counter ticks & delta badges:** Column issue counts and story point totals pop with spring ticks when updated, accompanied by a fleeting `+pts` / `+1` emerald badge and column landing pulse.
 - **Flicker-free drag zones & tactile buttons:** `dragDepthRef` prevents highlight flicker across nested cards; quick-move `‹` / `›` buttons use crisp `whileHover` / `whileTap` springs.
@@ -73,6 +73,10 @@ Each column supports a configurable WIP (Work In Progress) limit (inline or moda
    - Use **Replay Sprint / Pause**, step buttons, or the day slider (`Day 1 … Day N`) to animate Velocity projections and CFD progression day by day.
    - Click **Save Day** to persist a simulated day as the live sprint day, or **Live** to revert.
 
+8. **Test Coverage & Automated Pass Rate (`src/components/TestCoverageWidget.tsx`)**
+   - Compact widget in **Sprint Analytics → Overview** and full editable suite editor in the **Quality & Tests** tab.
+   - Displays SVG donut rings for **Automated Pass Rate** and weighted **Code Coverage**, live **Gherkin Acceptance Criteria Verified %** from active Review/Done stories, a multi-run **SVG trend sparkline**, configurable **Quality Gate** thresholds, **Log Run** snapshot capture, add/remove suites (`Unit`, `Integration`, `E2E`, `Security`), and formula-safe **CSV** export.
+
 ## Executive Summary PDF Export
 
 Click **Exec PDF** in the top bar (or inside **Workspace Settings** / `⌘K` Command Palette) to download a formatted 2-page vector PDF consolidating sprint goals, PI objectives, vector burndown chart & forecast, historical velocity, 5×5 risk matrix, ROAM register, and open blockers/security items.
@@ -82,7 +86,7 @@ Click **Exec PDF** in the top bar (or inside **Workspace Settings** / `⌘K` Com
 - **Daily Standup Timer (`src/components/DailyStandupTimer.tsx`):** Interactive 15-minute countdown ring (`10m` / `15m` / `20m` presets) with Web Audio API chimes (1-minute warning, speaker handoff, completion chord, mute toggle, and Test Chime), random speaker selector with shuffle animation and spoken-duration tracking, absent toggle, live flagged-blocker cards linked to the story drawer, and copyable Parking Lot notes.
 - **Sprint Planning:** Captures *Inputs*, *What / How / Who* loop notes, and *Outputs* readiness checklist.
 - **Sprint Retrospective:** Interactive *Start / Stop / Continue* board with voting and action owners.
-- **Burndown Chart:** Ideal linear guideline vs actual remaining effort, target & linear forecast lines, milestones, and PNG/JPEG screenshot export.
+- **Burndown Chart (`src/components/BurndownView.tsx`):** Ideal linear guideline vs actual remaining effort, target & linear forecast lines, milestones, PNG/JPEG screenshot export, and an interactive **AI Sprint Completion Forecast Badge** (`SprintCompletionForecastBadge.tsx`) blending recency-weighted historical completion rates with live burn pace to estimate final velocity, likely range, carryover, and on-time probability.
 
 ---
 

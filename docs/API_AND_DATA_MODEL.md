@@ -68,6 +68,7 @@ Tamper-evident client audit events managed in `src/utils/security.ts`:
 | `agile-sprint-capacity-v1` | Legacy leave-adjusted capacity roster (auto-migrated into calculator) |
 | `agile-sprint-capacity-calc-v1` | Full Sprint Capacity Calculator state (`members`, `holidays`, `meetings`, `bufferPct`, `hoursPerPoint`) |
 | `agile-daily-standup-v1` | Daily Standup Timer duration, sound preference, speaker mode, roster & parking lot |
+| `agile-test-quality-metrics-v1` | Test Coverage & Automated Pass Rate suites, quality gate targets & run history |
 | `agile-last-backup-at-v1` | ISO timestamp for scheduled backup reminder status (> 7 days) |
 
 ## Backup JSON Schema (`v1`)

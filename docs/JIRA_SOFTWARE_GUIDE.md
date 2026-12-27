@@ -23,7 +23,7 @@ The **Jira Software** tab hosts a self-contained Jira Software, Product Discover
 - **Calendar** — Monthly schedule overlaying sprint window and release dates.
 - **Reports** — Dedicated **Sprint Velocity Chart** (`SprintVelocityChart.tsx` comparing historical committed vs completed story points with CSV export), Cumulative Flow Diagram, workload distribution, time tracking, and status breakdowns.
 - **Burndown & Velocity** — Ideal vs actual burndown and editable historical sprints.
-- **Sprint Analytics** — Dedicated Velocity Trends, **Capacity Calculator** (vacations, holidays, meetings & buffer), Cumulative Flow Diagram, Cycle/WIP health, day-by-day Sprint Replay Simulator, and **Monte Carlo Velocity Forecast**.
+- **Sprint Analytics** — Dedicated Velocity Trends, **Capacity Calculator** (vacations, holidays, meetings & buffer), **Quality & Tests** (code coverage, pass rate & Gherkin AC gate), Cumulative Flow Diagram, Cycle/WIP health, day-by-day Sprint Replay Simulator, and **Monte Carlo Velocity Forecast**.
 
 ### 3. Issues & Work
 - **Issues** — Filterable navigator with issue type icons, priority indicators, and status transitions.

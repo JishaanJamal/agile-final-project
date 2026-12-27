@@ -94,9 +94,16 @@ interface KanbanBoardProps {
 
 const CARD_LAYOUT_SPRING = {
   type: 'spring' as const,
-  stiffness: 460,
-  damping: 34,
-  mass: 0.78,
+  stiffness: 410,
+  damping: 32,
+  mass: 0.85,
+};
+
+const CARD_DROP_SETTLE_SPRING = {
+  type: 'spring' as const,
+  stiffness: 360,
+  damping: 18,
+  mass: 0.92,
 };
 
 const COLUMN_SPRING = {
@@ -246,9 +253,11 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const [draggedStoryId, setDraggedStoryId] = useState<string | null>(null);
   const [dragOverColumn, setDragOverColumn] = useState<ColumnId | null>(null);
+  const [dropInsertIndex, setDropInsertIndex] = useState<number | null>(null);
   const [recentlyDroppedId, setRecentlyDroppedId] = useState<string | null>(
     null
   );
+  const [dropImpulseId, setDropImpulseId] = useState<string | null>(null);
   const [recentlyUpdatedCol, setRecentlyUpdatedCol] =
     useState<ColumnId | null>(null);
   const [dropDirection, setDropDirection] = useState<-1 | 0 | 1>(0);
@@ -259,6 +268,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   } | null>(null);
   const dragDepthRef = useRef<Partial<Record<ColumnId, number>>>({});
   const dropTimerRef = useRef<number | null>(null);
+  const impulseRafRef = useRef<number | null>(null);
   const colPulseTimerRef = useRef<number | null>(null);
   const badgeTimerRef = useRef<number | null>(null);
   const badgeSeqRef = useRef(0);
@@ -270,6 +280,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
   useEffect(() => {
     return () => {
       if (dropTimerRef.current) window.clearTimeout(dropTimerRef.current);
+      if (impulseRafRef.current) window.cancelAnimationFrame(impulseRafRef.current);
       if (colPulseTimerRef.current) window.clearTimeout(colPulseTimerRef.current);
       if (badgeTimerRef.current) window.clearTimeout(badgeTimerRef.current);
     };
@@ -555,6 +566,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
 
   const handleDragStart = (e: React.DragEvent, storyId: string) => {
     setDraggedStoryId(storyId);
+    setDropInsertIndex(null);
     dragDepthRef.current = {};
     e.dataTransfer.setData('text/plain', storyId);
     e.dataTransfer.effectAllowed = 'move';
@@ -565,6 +577,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     dragDepthRef.current[colId] = (dragDepthRef.current[colId] ?? 0) + 1;
     if (dragOverColumn !== colId) {
       setDragOverColumn(colId);
+      setDropInsertIndex(null);
     }
   };
 
@@ -576,11 +589,31 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     }
   };
 
+  const handleCardDragOver = (
+    e: React.DragEvent<HTMLDivElement>,
+    colId: ColumnId,
+    cardIdx: number
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    e.dataTransfer.dropEffect = 'move';
+    if (dragOverColumn !== colId) {
+      setDragOverColumn(colId);
+    }
+    const rect = e.currentTarget.getBoundingClientRect();
+    const isBottomHalf = e.clientY > rect.top + rect.height / 2;
+    const nextIdx = isBottomHalf ? cardIdx + 1 : cardIdx;
+    if (dropInsertIndex !== nextIdx) {
+      setDropInsertIndex(nextIdx);
+    }
+  };
+
   const handleDragLeave = (colId: ColumnId) => {
     const next = Math.max(0, (dragDepthRef.current[colId] ?? 1) - 1);
     dragDepthRef.current[colId] = next;
     if (next === 0 && dragOverColumn === colId) {
       setDragOverColumn(null);
+      setDropInsertIndex(null);
     }
   };
 
@@ -588,6 +621,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     dragDepthRef.current = {};
     setDraggedStoryId(null);
     setDragOverColumn(null);
+    setDropInsertIndex(null);
   };
 
   const moveWithPhysics = (storyId: string, colId: ColumnId) => {
@@ -607,11 +641,20 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     setDropDirection(dir);
     onMoveStory(storyId, colId);
 
+    // Apply an instant impulse pose for one animation frame, then release into a true under-damped spring
+    setDropImpulseId(storyId);
+    if (impulseRafRef.current) window.cancelAnimationFrame(impulseRafRef.current);
+    impulseRafRef.current = window.requestAnimationFrame(() => {
+      impulseRafRef.current = window.requestAnimationFrame(() => {
+        setDropImpulseId(null);
+      });
+    });
+
     setRecentlyDroppedId(storyId);
     if (dropTimerRef.current) window.clearTimeout(dropTimerRef.current);
     dropTimerRef.current = window.setTimeout(() => {
       setRecentlyDroppedId(null);
-    }, 680);
+    }, 760);
 
     if (movedAcrossColumns) {
       setRecentlyUpdatedCol(colId);
@@ -642,6 +685,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
     dragDepthRef.current = {};
     setDraggedStoryId(null);
     setDragOverColumn(null);
+    setDropInsertIndex(null);
     if (!storyId) return;
     moveWithPhysics(storyId, colId);
   };
@@ -1970,8 +2014,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                               )}
                             </motion.div>
                           ) : (
-                            <AnimatePresence initial={false}>
-                            {colStories.map((story) => {
+                            colStories.map((story, storyIdx) => {
                               const isReq9Or10 =
                                 story.requirementNum === 9 ||
                                 story.requirementNum === 10 ||
@@ -2018,53 +2061,97 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                   ? KANBAN_COLUMNS[colIndex + 1]
                                   : null;
 
+                              const isSettlingDrop = recentlyDroppedId === story.id;
+                              const isDropImpulse = dropImpulseId === story.id;
+                              const showSlotBefore =
+                                isActiveDropColumn &&
+                                dropInsertIndex !== null &&
+                                dropInsertIndex === storyIdx;
+                              const settleGlow =
+                                col.id === 'done'
+                                  ? '0 0 0 3px rgba(16, 185, 129, 0.5), 0 14px 28px -10px rgba(16, 185, 129, 0.34)'
+                                  : '0 0 0 3px rgba(37, 99, 235, 0.46), 0 14px 28px -10px rgba(37, 99, 235, 0.32)';
+
                               return (
+                                <React.Fragment key={story.id}>
+                                  {showSlotBefore && (
+                                    <motion.div
+                                      layout="position"
+                                      layoutId={`drop-slot-indicator-${col.id}`}
+                                      initial={{ opacity: 0, scaleY: 0.6 }}
+                                      animate={{ opacity: 1, scaleY: 1 }}
+                                      transition={DROP_PLACEHOLDER_SPRING}
+                                      className={`origin-center rounded-md border-2 border-dashed px-3 py-2 text-center text-[10.5px] font-semibold flex items-center justify-center gap-1.5 ${
+                                        boardDarkMode
+                                          ? 'border-blue-400/80 bg-blue-950/55 text-blue-200'
+                                          : 'border-blue-400 bg-blue-50/95 text-blue-700'
+                                      }`}
+                                    >
+                                      <motion.span
+                                        animate={{
+                                          scale: [1, 1.35, 1],
+                                          opacity: [0.65, 1, 0.65],
+                                        }}
+                                        transition={{
+                                          repeat: Infinity,
+                                          duration: 1.15,
+                                          ease: 'easeInOut',
+                                        }}
+                                        className="w-1.5 h-1.5 rounded-full bg-blue-500"
+                                      />
+                                      Insert into {col.title}
+                                      {draggedStory && (
+                                        <span className="font-mono text-[10px] opacity-75">
+                                          · {getIssueKey(project.repoName, draggedStory.number)}
+                                        </span>
+                                      )}
+                                    </motion.div>
+                                  )}
                                 <motion.div
-                                  key={story.id}
                                   layout="position"
                                   layoutId={`kanban-card-${lane.id}-${story.id}`}
-                                  initial={{ opacity: 0, scale: 0.94, y: 6 }}
+                                  onDragOver={(e) =>
+                                    handleCardDragOver(e, col.id, storyIdx)
+                                  }
+                                  initial={false}
                                   animate={
                                     draggedStoryId === story.id
                                       ? {
-                                          opacity: 0.38,
-                                          scale: 0.96,
-                                          rotate: -1.6,
+                                          opacity: 0.36,
+                                          scale: 0.955,
+                                          rotate: -1.8,
                                           y: 0,
                                           boxShadow:
                                             '0 0 0 0 rgba(37, 99, 235, 0)',
                                         }
-                                      : recentlyDroppedId === story.id
+                                      : isDropImpulse
                                         ? {
                                             opacity: 1,
-                                            scale: [1.055, 0.985, 1.012, 1],
-                                            rotate: [
-                                              dropDirection * 2.2,
-                                              -dropDirection * 0.6,
-                                              0,
-                                            ],
-                                            y: [-8, 2, -1, 0],
-                                            boxShadow: [
-                                              '0 0 0 3px rgba(37, 99, 235, 0.45), 0 14px 28px -10px rgba(37, 99, 235, 0.34)',
-                                              '0 0 0 1px rgba(16, 185, 129, 0.3), 0 6px 14px -8px rgba(16, 185, 129, 0.2)',
-                                              '0 0 0 0 rgba(37, 99, 235, 0), 0 0 0 0 rgba(37, 99, 235, 0)',
-                                            ],
+                                            scale: 1.06,
+                                            rotate: dropDirection * 3,
+                                            y: -10,
+                                            boxShadow: settleGlow,
                                           }
-                                        : {
-                                            opacity: 1,
-                                            scale: 1,
-                                            rotate: 0,
-                                            y: 0,
-                                            boxShadow:
-                                              '0 0 0 0 rgba(0, 0, 0, 0)',
-                                          }
+                                        : isSettlingDrop
+                                          ? {
+                                              opacity: 1,
+                                              scale: 1,
+                                              rotate: 0,
+                                              y: 0,
+                                              boxShadow:
+                                                col.id === 'done'
+                                                  ? '0 0 0 1px rgba(16, 185, 129, 0.25), 0 6px 16px -8px rgba(16, 185, 129, 0.22)'
+                                                  : '0 0 0 1px rgba(37, 99, 235, 0.22), 0 6px 16px -8px rgba(37, 99, 235, 0.18)',
+                                            }
+                                          : {
+                                              opacity: draggedStoryId ? 0.92 : 1,
+                                              scale: 1,
+                                              rotate: 0,
+                                              y: 0,
+                                              boxShadow:
+                                                '0 0 0 0 rgba(0, 0, 0, 0)',
+                                            }
                                   }
-                                  exit={{
-                                    opacity: 0,
-                                    scale: 0.92,
-                                    y: -4,
-                                    transition: { duration: 0.16 },
-                                  }}
                                   whileHover={
                                     draggedStoryId
                                       ? undefined
@@ -2077,16 +2164,18 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                         }
                                   }
                                   transition={
-                                    recentlyDroppedId === story.id
-                                      ? {
-                                          duration: 0.54,
-                                          ease: [0.22, 1, 0.36, 1],
-                                          layout: CARD_LAYOUT_SPRING,
-                                        }
-                                      : {
-                                          ...CARD_LAYOUT_SPRING,
-                                          layout: CARD_LAYOUT_SPRING,
-                                        }
+                                    isDropImpulse
+                                      ? { duration: 0 }
+                                      : isSettlingDrop
+                                        ? {
+                                            ...CARD_DROP_SETTLE_SPRING,
+                                            layout: CARD_LAYOUT_SPRING,
+                                            boxShadow: { duration: 0.65, ease: 'easeOut' },
+                                          }
+                                        : {
+                                            ...CARD_LAYOUT_SPRING,
+                                            layout: CARD_LAYOUT_SPRING,
+                                          }
                                   }
                                   className="rounded-md will-change-transform"
                                 >
@@ -2404,15 +2493,18 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                   </div>
                                 </article>
                                 </motion.div>
+                                </React.Fragment>
                               );
-                            })}
-                            </AnimatePresence>
+                            })
                           )}
                           <AnimatePresence initial={false}>
-                            {isActiveDropColumn && (
+                            {isActiveDropColumn &&
+                              (dropInsertIndex === null ||
+                                dropInsertIndex >= colStories.length) && (
                               <motion.div
                                 key={`drop-slot-${col.id}`}
                                 layout="position"
+                                layoutId={`drop-slot-indicator-${col.id}`}
                                 initial={{ opacity: 0, scaleY: 0.65, y: -6 }}
                                 animate={{ opacity: 1, scaleY: 1, y: 0 }}
                                 exit={{ opacity: 0, scaleY: 0.65, y: -4 }}

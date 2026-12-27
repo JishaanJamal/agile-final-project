@@ -35,6 +35,7 @@ import { MonteCarloForecastWidget } from './MonteCarloForecastWidget';
 import { SprintCapacityCalculator } from './SprintCapacityCalculator';
 import { SprintHealthInsights } from './SprintHealthInsights';
 import { SprintVelocityChart } from './SprintVelocityChart';
+import { TestCoverageWidget } from './TestCoverageWidget';
 
 interface SprintAnalyticsViewProps {
   project: ProjectState;
@@ -51,7 +52,7 @@ interface SprintAnalyticsViewProps {
   onToggleScreenshotMode?: () => void;
 }
 
-type AnalyticsTab = 'overview' | 'forecast' | 'velocity' | 'capacity' | 'cfd' | 'flow';
+type AnalyticsTab = 'overview' | 'forecast' | 'velocity' | 'capacity' | 'quality' | 'cfd' | 'flow';
 type CfdUnit = 'points' | 'issues';
 
 interface CfdStageMeta {
@@ -927,6 +928,7 @@ export const SprintAnalyticsView: React.FC<SprintAnalyticsViewProps> = ({
                   { id: 'forecast', label: 'Monte Carlo' },
                   { id: 'velocity', label: 'Velocity Trends' },
                   { id: 'capacity', label: 'Capacity' },
+                  { id: 'quality', label: 'Quality & Tests' },
                   { id: 'cfd', label: 'Cumulative Flow' },
                   { id: 'flow', label: 'Cycle & WIP' },
                 ] as { id: AnalyticsTab; label: string }[]
@@ -1225,6 +1227,13 @@ export const SprintAnalyticsView: React.FC<SprintAnalyticsViewProps> = ({
               compact
             />
 
+            {/* Test Coverage & Automated Pass Rate */}
+            <TestCoverageWidget
+              project={project}
+              currentDay={currentDay}
+              onExpand={() => setActiveTab('quality')}
+            />
+
             {/* Predictive Monte Carlo Velocity Forecast */}
             <MonteCarloForecastWidget
               project={project}
@@ -1258,6 +1267,15 @@ export const SprintAnalyticsView: React.FC<SprintAnalyticsViewProps> = ({
             committedSprintPoints={sprintMetrics.committedPts}
             variant="embedded"
             onNavigateView={onNavigateView}
+          />
+        )}
+
+        {/* QUALITY & TEST COVERAGE TAB */}
+        {activeTab === 'quality' && (
+          <TestCoverageWidget
+            project={project}
+            currentDay={currentDay}
+            expanded
           />
         )}
 
