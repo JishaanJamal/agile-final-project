@@ -2,7 +2,11 @@
 
 All notable updates to **Agile Kanban Submission Studio (`agile-final-project`)**.
 
-## Latest — Burndown Chart Vertical Milestone Line Markers
+## Latest — Test Coverage Widget Enhancements & Controlled-Input Hardening
+- **Test Coverage & Automated Pass Rate Enhancements (`src/components/TestCoverageWidget.tsx`):** Added a stacked execution outcome bar (passed/failed/skipped proportions + flaky badge), interactive run-trend sparkline dots with hover readout, **Run Logged** confirmation feedback, and inline suite runtime (`Time (s)`) editing inside **Sprint Analytics → Quality & Tests**.
+- **Controlled Input Safety (`JiraProModules.tsx`, `SafeEnterpriseModules.tsx`, `SafePiPlanningView.tsx`, `PrivacyComplianceView.tsx`, `TestCoverageWidget.tsx`):** Added explicit defined fallback values (`?? ''`, `?? 0`, `?? 1`, `?? 'O'`, `Boolean(...)`) on `localStorage`-backed form controls so stale saved records never flip controlled inputs to uncontrolled.
+
+## Previous — Burndown Chart Vertical Milestone Line Markers
 - **Vertical Milestone Line Markers & Custom Checkpoints (`src/components/BurndownView.tsx`):** Upgraded the Burndown Chart vertical milestone markers with color-coded full-height lines, collision-free staggered top pill badges (`shortLabel · D{day}`), diamond guideline anchors, baseline ticks, and click-to-pin vertical highlight bands synced across the chart, timeline strip, and breakdown table. Added an inline **Add Checkpoint** builder (with quick presets, day/date selector, accent colors, audit logging, and persistence under `agile-burndown-custom-milestones-v1`).
 
 ## Previous — Test Coverage & Automated Test Pass Rate Widget

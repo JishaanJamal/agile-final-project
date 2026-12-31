@@ -39,7 +39,7 @@ import {
 
 const DOCS_STORAGE_KEY = 'agile-admin-markdown-docs-v1';
 const DOCS_VERSION_KEY = 'agile-admin-markdown-docs-version';
-const DOCS_BUNDLE_VERSION = '2026-12-27-burndown-milestone-markers';
+const DOCS_BUNDLE_VERSION = '2026-12-31-test-coverage-enhancements';
 
 function loadDocs(): MarkdownDocRecord[] {
   try {

@@ -533,7 +533,7 @@ export const SafePiObjectivesView: React.FC<{ project: ProjectState }> = ({
                     type="number"
                     min={0}
                     max={10}
-                    value={o.actualValue}
+                    value={o.actualValue ?? 0}
                     onChange={(e) => {
                       const val = Math.min(10, Math.max(0, Number(e.target.value) || 0));
                       setObjectives((prev) =>
@@ -721,7 +721,7 @@ export const SafeWsjfPrioritizerView: React.FC = () => {
                   (field) => (
                     <td key={field} className="px-2 py-2 text-center">
                       <select
-                        value={item[field]}
+                        value={item[field] ?? 1}
                         onChange={(e) =>
                           updateFib(item.id, field, Number(e.target.value))
                         }
@@ -741,7 +741,7 @@ export const SafeWsjfPrioritizerView: React.FC = () => {
                 </td>
                 <td className="px-2 py-2 text-center">
                   <select
-                    value={item.jobSize}
+                    value={item.jobSize ?? 1}
                     onChange={(e) =>
                       updateFib(item.id, 'jobSize', Number(e.target.value))
                     }

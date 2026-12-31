@@ -306,7 +306,7 @@ export const JiraGoalsView: React.FC<{
                         type="range"
                         min={0}
                         max={kr.target}
-                        value={kr.current}
+                        value={Number(kr.current ?? 0)}
                         onChange={(e) => updateKr(g.id, kr.id, Number(e.target.value))}
                         aria-label={`Update progress for ${kr.label}`}
                         className="w-full accent-blue-700"
@@ -497,7 +497,7 @@ export const JiraWorkflowEditorView: React.FC<{
                       <td key={field} className="px-4 py-2.5 text-center">
                         <input
                           type="checkbox"
-                          checked={r[field]}
+                          checked={Boolean(r[field])}
                           onChange={() => toggleRuleField(r.id, field)}
                           aria-label={`Toggle ${field} for ${r.from} to ${r.to}`}
                           className="accent-blue-700 w-4 h-4 cursor-pointer"

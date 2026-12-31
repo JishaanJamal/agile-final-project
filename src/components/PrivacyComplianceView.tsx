@@ -1283,7 +1283,7 @@ export const PrivacyComplianceView: React.FC<{
                     </label>
                     <input
                       type="text"
-                      value={state.dpoName}
+                      value={state.dpoName ?? ''}
                       onChange={(e) =>
                         setState((prev) => ({
                           ...prev,
@@ -1299,7 +1299,7 @@ export const PrivacyComplianceView: React.FC<{
                     </label>
                     <input
                       type="email"
-                      value={state.dpoEmail}
+                      value={state.dpoEmail ?? ''}
                       onChange={(e) =>
                         setState((prev) => ({
                           ...prev,

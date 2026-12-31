@@ -1212,7 +1212,7 @@ export const SafePiPlanningView: React.FC<SafePiPlanningViewProps> = ({
                         </div>
                       </div>
                       <select
-                        value={r.category}
+                        value={r.category ?? 'O'}
                         onChange={(e) =>
                           updateRiskCategory(r.id, e.target.value as RoamCategory)
                         }

@@ -236,6 +236,8 @@ export const TestCoverageWidget: React.FC<TestCoverageWidgetProps> = ({
   const [newSuiteName, setNewSuiteName] = useState('');
   const [newSuiteCategory, setNewSuiteCategory] =
     useState<TestSuiteMetric['category']>('Unit');
+  const [hoveredRunId, setHoveredRunId] = useState<string | null>(null);
+  const [runLoggedPulse, setRunLoggedPulse] = useState(false);
 
   useEffect(() => {
     try {
@@ -327,6 +329,8 @@ export const TestCoverageWidget: React.FC<TestCoverageWidgetProps> = ({
         },
       ],
     }));
+    setRunLoggedPulse(true);
+    window.setTimeout(() => setRunLoggedPulse(false), 1400);
   };
 
   const handleAddSuite = () => {
@@ -487,7 +491,7 @@ export const TestCoverageWidget: React.FC<TestCoverageWidgetProps> = ({
             title="Append current snapshot to the trend chart"
           >
             <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-            Log Run
+            {runLoggedPulse ? 'Run Logged' : 'Log Run'}
           </button>
           {expanded && (
             <>
@@ -560,60 +564,159 @@ export const TestCoverageWidget: React.FC<TestCoverageWidgetProps> = ({
           </div>
         </div>
 
-        {/* SVG Trend Sparkline */}
+        {/* Interactive SVG Trend Sparkline */}
         <div className="rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-2 space-y-1">
-          <div className="flex items-center justify-between text-[10.5px]">
-            <span className="font-semibold text-slate-700">
-              Trend ({hist.length} runs)
-            </span>
-            <span className="inline-flex items-center gap-2 text-slate-500 font-mono">
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-0.5 bg-emerald-600 inline-block" />
-                Pass
-              </span>
-              <span className="inline-flex items-center gap-1">
-                <span className="w-2 h-0.5 bg-blue-600 inline-block" />
-                Cov
-              </span>
-            </span>
-          </div>
-          <svg
-            viewBox={`0 0 ${spW} ${spH}`}
-            className="w-full h-[54px]"
-            role="img"
-            aria-label="Automated pass rate and code coverage trend"
-          >
-            {/* Target coverage reference */}
-            <line
-              x1={spPad}
-              y1={yFor(state.targetCoveragePct)}
-              x2={spW - spPad}
-              y2={yFor(state.targetCoveragePct)}
-              stroke="#94A3B8"
-              strokeWidth="1"
-              strokeDasharray="3 3"
-            />
-            <path d={covPath} fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" />
-            <path d={passPath} fill="none" stroke="#059669" strokeWidth="2" strokeLinecap="round" />
-            {hist.length > 0 && (
+          {(() => {
+            const activeRun =
+              hoveredRunId !== null
+                ? hist.find((h) => h.id === hoveredRunId) ?? null
+                : null;
+            return (
               <>
-                <circle
-                  cx={xFor(hist.length - 1)}
-                  cy={yFor(hist[hist.length - 1].coveragePct)}
-                  r="3"
-                  fill="#2563EB"
-                />
-                <circle
-                  cx={xFor(hist.length - 1)}
-                  cy={yFor(hist[hist.length - 1].passRatePct)}
-                  r="3"
-                  fill="#059669"
-                />
+                <div className="flex items-center justify-between text-[10.5px] gap-1">
+                  <span className="font-semibold text-slate-700 truncate">
+                    {activeRun
+                      ? `${activeRun.label}: ${activeRun.passRatePct.toFixed(1)}% · ${activeRun.coveragePct.toFixed(1)}%`
+                      : `Trend (${hist.length} runs)`}
+                  </span>
+                  <span className="inline-flex items-center gap-2 text-slate-500 font-mono shrink-0">
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-0.5 bg-emerald-600 inline-block" />
+                      Pass
+                    </span>
+                    <span className="inline-flex items-center gap-1">
+                      <span className="w-2 h-0.5 bg-blue-600 inline-block" />
+                      Cov
+                    </span>
+                  </span>
+                </div>
+                <svg
+                  viewBox={`0 0 ${spW} ${spH}`}
+                  className="w-full h-[54px]"
+                  role="img"
+                  aria-label="Automated pass rate and code coverage trend"
+                  onMouseLeave={() => setHoveredRunId(null)}
+                >
+                  {/* Target coverage reference */}
+                  <line
+                    x1={spPad}
+                    y1={yFor(state.targetCoveragePct)}
+                    x2={spW - spPad}
+                    y2={yFor(state.targetCoveragePct)}
+                    stroke="#94A3B8"
+                    strokeWidth="1"
+                    strokeDasharray="3 3"
+                  />
+                  <path d={covPath} fill="none" stroke="#2563EB" strokeWidth="2" strokeLinecap="round" />
+                  <path d={passPath} fill="none" stroke="#059669" strokeWidth="2" strokeLinecap="round" />
+                  {hist.map((run, i) => {
+                    const x = xFor(i);
+                    const isActive =
+                      hoveredRunId === run.id ||
+                      (hoveredRunId === null && i === hist.length - 1);
+                    return (
+                      <g
+                        key={run.id}
+                        className="cursor-pointer"
+                        onMouseEnter={() => setHoveredRunId(run.id)}
+                      >
+                        <rect
+                          x={x - 10}
+                          y={0}
+                          width={20}
+                          height={spH}
+                          fill="transparent"
+                        />
+                        {hoveredRunId === run.id && (
+                          <line
+                            x1={x}
+                            y1={spPad}
+                            x2={x}
+                            y2={spH - spPad}
+                            stroke="#94A3B8"
+                            strokeOpacity="0.4"
+                            strokeWidth="1"
+                          />
+                        )}
+                        <circle
+                          cx={x}
+                          cy={yFor(run.coveragePct)}
+                          r={isActive ? 3.5 : 2}
+                          fill="#2563EB"
+                          stroke="#FFFFFF"
+                          strokeWidth="1"
+                        />
+                        <circle
+                          cx={x}
+                          cy={yFor(run.passRatePct)}
+                          r={isActive ? 3.5 : 2}
+                          fill="#059669"
+                          stroke="#FFFFFF"
+                          strokeWidth="1"
+                        />
+                      </g>
+                    );
+                  })}
+                </svg>
               </>
-            )}
-          </svg>
+            );
+          })()}
         </div>
       </div>
+
+      {/* Test Execution Outcome Stacked Bar */}
+      {(() => {
+        const totalAll = Math.max(
+          1,
+          metrics.totalPassed + metrics.totalFailed + metrics.totalSkipped
+        );
+        const passPctBar = (metrics.totalPassed / totalAll) * 100;
+        const failPctBar = (metrics.totalFailed / totalAll) * 100;
+        const skipPctBar = (metrics.totalSkipped / totalAll) * 100;
+        return (
+          <div className="px-4 pb-3 space-y-1.5">
+            <div className="h-2 w-full rounded-full bg-slate-100 overflow-hidden flex">
+              <div
+                className="h-full bg-emerald-500 transition-all duration-300"
+                style={{ width: `${passPctBar}%` }}
+                title={`${metrics.totalPassed} passed (${passPctBar.toFixed(1)}%)`}
+              />
+              <div
+                className="h-full bg-rose-500 transition-all duration-300"
+                style={{ width: `${failPctBar}%` }}
+                title={`${metrics.totalFailed} failed (${failPctBar.toFixed(1)}%)`}
+              />
+              <div
+                className="h-full bg-slate-300 transition-all duration-300"
+                style={{ width: `${skipPctBar}%` }}
+                title={`${metrics.totalSkipped} skipped (${skipPctBar.toFixed(1)}%)`}
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-mono text-slate-500 tabular-nums">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  {metrics.totalPassed} passed
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-rose-500" />
+                  {metrics.totalFailed} failed
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <span className="w-2 h-2 rounded-full bg-slate-300" />
+                  {metrics.totalSkipped} skipped
+                </span>
+                {metrics.totalFlaky > 0 && (
+                  <span className="text-amber-700 font-semibold">
+                    {metrics.totalFlaky} flaky flagged
+                  </span>
+                )}
+              </div>
+              <span>{metrics.totalPassed + metrics.totalFailed + metrics.totalSkipped} total specs</span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Compact Suite Chips (Overview mode) */}
       {!expanded && (
@@ -692,6 +795,7 @@ export const TestCoverageWidget: React.FC<TestCoverageWidgetProps> = ({
                   <th className="px-2 py-2 font-semibold text-center w-20">Skipped</th>
                   <th className="px-2 py-2 font-semibold text-center w-20">Flaky</th>
                   <th className="px-2 py-2 font-semibold text-center w-24">Coverage %</th>
+                  <th className="px-2 py-2 font-semibold text-center w-20">Time (s)</th>
                   <th className="px-3 py-2 font-semibold text-right w-24">Pass Rate</th>
                   <th className="px-2 py-2 w-10" />
                 </tr>
@@ -757,13 +861,27 @@ export const TestCoverageWidget: React.FC<TestCoverageWidgetProps> = ({
                           type="number"
                           min={0}
                           max={100}
-                          value={s.coveragePct}
+                          value={s.coveragePct ?? 0}
                           onChange={(e) =>
                             updateSuite(s.id, {
                               coveragePct: clamp(Number(e.target.value) || 0, 0, 100),
                             })
                           }
                           className="w-16 px-1.5 py-1 text-center font-mono border border-slate-200 rounded bg-white"
+                        />
+                      </td>
+                      <td className="px-2 py-2 text-center">
+                        <input
+                          type="number"
+                          min={0}
+                          value={s.durationSec ?? 0}
+                          onChange={(e) =>
+                            updateSuite(s.id, {
+                              durationSec: Math.max(0, Math.round(Number(e.target.value) || 0)),
+                            })
+                          }
+                          aria-label={`Duration in seconds for ${s.name}`}
+                          className="w-14 px-1.5 py-1 text-center font-mono border border-slate-200 rounded bg-white"
                         />
                       </td>
                       <td className="px-3 py-2 text-right font-mono font-bold tabular-nums">
