@@ -2,7 +2,14 @@
 
 All notable updates to **Agile Kanban Submission Studio (`agile-final-project`)**.
 
-## Latest — Test Coverage Widget Enhancements & Controlled-Input Hardening
+## Latest — End-to-End Production Readiness & Security Audit Fixes
+- **Hardened CSV Export & Filenames (`src/components/IssuesNavigatorView.tsx`, `src/components/AdminDocsVaultView.tsx`):** Applied `neutralizeCsvCell()` to every header and cell in the Issues Navigator CSV export, sanitized downloaded filenames via `sanitizeFilename()`, and ensured temporary anchor nodes are appended and removed cleanly.
+- **External Link & URL Path Hardening (`src/components/TemplateStudio.tsx`, `src/components/SubmissionAuditView.tsx`):** Wrapped all dynamic external GitHub links in `sanitizeExternalUrl()` and URL-encoded repository owner, name, and branch segments.
+- **Safe Storage Parsing Across All Modules (`App.tsx`, `AdminDocsVaultView.tsx`, `JiraExtendedViews.tsx`, `JiraSoftwareHub.tsx`, `JiraWebhookSimulator.tsx`, `RoadmapView.tsx`, `projectExport.ts`):** Replaced all remaining raw `JSON.parse()` calls with `safeJsonParse()` (recursive prototype-key stripping) plus `Array.isArray()` / object-shape guards and `sanitizePlainText()` on saved feedback notes.
+- **Root Error Boundary (`src/components/ErrorBoundary.tsx`, `src/main.tsx`):** Wrapped `<App />` in a resilient fallback boundary with **Try again** and **Reload workspace** actions without exposing internal stack traces.
+- **Timer Cleanup & Badge Padding Fixes:** Cancelled pending `setTimeout` timers on unmount/re-trigger across 9 components (`TestCoverageWidget`, `AdminDocsVaultView`, `TemplateStudio`, `SubmissionAuditView`, `RetrospectiveView`, `SprintCapacityCalculator`, `JiraWebhookSimulator`, `DailyStandupTimer`, `JiraSoftwareHub`) and fixed 12 invalid `py-0.2` Tailwind classes to `py-0.5`.
+
+## Previous — Test Coverage Widget Enhancements & Controlled-Input Hardening
 - **Test Coverage & Automated Pass Rate Enhancements (`src/components/TestCoverageWidget.tsx`):** Added a stacked execution outcome bar (passed/failed/skipped proportions + flaky badge), interactive run-trend sparkline dots with hover readout, **Run Logged** confirmation feedback, and inline suite runtime (`Time (s)`) editing inside **Sprint Analytics → Quality & Tests**.
 - **Controlled Input Safety (`JiraProModules.tsx`, `SafeEnterpriseModules.tsx`, `SafePiPlanningView.tsx`, `PrivacyComplianceView.tsx`, `TestCoverageWidget.tsx`):** Added explicit defined fallback values (`?? ''`, `?? 0`, `?? 1`, `?? 'O'`, `Boolean(...)`) on `localStorage`-backed form controls so stale saved records never flip controlled inputs to uncontrolled.
 

@@ -49,6 +49,7 @@ import {
   ImpactAssessmentView,
   OpportunitySolutionTreeView,
 } from './ProductDiscoveryViews';
+import { safeJsonParse } from '../utils/security';
 
 export type DiscoveryMode =
   | 'intake'
@@ -190,7 +191,10 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   >(() => {
     try {
       const raw = localStorage.getItem('jira-discovery-feedback-v1');
-      return raw ? JSON.parse(raw) : [];
+      const parsed = safeJsonParse<unknown>(raw, []);
+      return Array.isArray(parsed)
+        ? (parsed as { id: string; text: string; createdAt: string }[])
+        : [];
     } catch {
       return [];
     }
@@ -203,7 +207,10 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
   >(() => {
     try {
       const raw = localStorage.getItem('jira-discovery-views-v1');
-      return raw ? JSON.parse(raw) : [];
+      const parsed = safeJsonParse<unknown>(raw, []);
+      return Array.isArray(parsed)
+        ? (parsed as { id: string; name: string; goal: RoadmapIdeaGoal | 'all' }[])
+        : [];
     } catch {
       return [];
     }
@@ -395,7 +402,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
             >
               <MessageSquare className="w-3.5 h-3.5 text-slate-500" />
               Comments
-              <span className="px-1.5 py-0.2 rounded bg-slate-100 text-slate-700 font-mono text-[10px]">
+              <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 font-mono text-[10px]">
                 {discoveryComments.length}
               </span>
             </button>
@@ -518,7 +525,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   <Icon className="w-3.5 h-3.5" />
                   {tab.label}
                   {'badge' in tab && tab.badge !== undefined && (
-                    <span className="px-1.5 py-0.2 rounded bg-amber-100 text-amber-800 font-mono text-[10px]">
+                    <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-mono text-[10px]">
                       {tab.badge}
                     </span>
                   )}
@@ -699,7 +706,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                   >
                     <SlidersHorizontal className="w-3.5 h-3.5" />
                     Fields
-                    <span className="px-1.5 py-0.2 rounded bg-blue-200/80 text-[10px] font-mono">
+                    <span className="px-1.5 py-0.5 rounded bg-blue-200/80 text-[10px] font-mono">
                       {visibleFieldCount}
                     </span>
                   </button>
@@ -1103,7 +1110,7 @@ export const RoadmapView: React.FC<RoadmapViewProps> = ({
                         className="absolute top-0 bottom-0 w-px bg-blue-600 z-10"
                         style={{ left: `${timeline.todayPct}%` }}
                       >
-                        <span className="absolute -translate-x-1/2 top-1 px-1 py-0.2 bg-blue-700 text-white font-mono text-[9px] rounded-xs">
+                        <span className="absolute -translate-x-1/2 top-1 px-1 py-0.5 bg-blue-700 text-white font-mono text-[9px] rounded-xs">
                           Day {project.sprint.currentDay}
                         </span>
                       </div>

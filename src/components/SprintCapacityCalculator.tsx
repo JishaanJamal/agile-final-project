@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CalendarDays,
@@ -258,6 +258,15 @@ export const SprintCapacityCalculator: React.FC<SprintCapacityCalculatorProps> =
 }) => {
   const [state, setState] = useState<CapacityCalculatorState>(loadInitialState);
   const [copied, setCopied] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   // Add member form state
   const [newMemberName, setNewMemberName] = useState('');
@@ -588,7 +597,13 @@ export const SprintCapacityCalculator: React.FC<SprintCapacityCalculatorProps> =
     try {
       await navigator.clipboard.writeText(lines.join('\n'));
       setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopied(false);
+        copyTimerRef.current = null;
+      }, 1800);
     } catch {
       // ignore clipboard errors
     }

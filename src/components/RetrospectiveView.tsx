@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar,
   Check,
@@ -115,6 +115,15 @@ export const RetrospectiveView: React.FC<RetrospectiveViewProps> = ({
     null
   );
   const [copiedSummary, setCopiedSummary] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const items = project.retrospectiveItems ?? DEFAULT_RETRO_ITEMS;
 
@@ -207,7 +216,13 @@ export const RetrospectiveView: React.FC<RetrospectiveViewProps> = ({
       await navigator.clipboard.writeText(markdown);
       setCopiedSummary(true);
       onNotify('Copied retrospective summary as Markdown');
-      window.setTimeout(() => setCopiedSummary(false), 2000);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedSummary(false);
+        copyTimerRef.current = null;
+      }, 2000);
     } catch {
       onNotify('Clipboard unavailable in this browser context');
     }

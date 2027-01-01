@@ -262,7 +262,7 @@ export const SprintCompletionForecastBadge: React.FC<
         <span className="font-mono tabular-nums">
           ~{forecast.estimatedFinalVelocity} pts ({forecast.completionPct}%)
         </span>
-        <span className={`px-1.5 py-0.2 rounded-full text-[9.5px] font-bold ${tone.pill}`}>
+        <span className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-bold ${tone.pill}`}>
           {forecast.status}
         </span>
         <ChevronDown

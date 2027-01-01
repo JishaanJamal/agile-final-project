@@ -27,6 +27,7 @@ import {
   PriorityIcon,
   getIssueKey,
 } from './IssueMetaIcons';
+import { neutralizeCsvCell, sanitizeFilename } from '../utils/security';
 
 interface IssuesNavigatorViewProps {
   project: ProjectState;
@@ -210,7 +211,7 @@ export const IssuesNavigatorView: React.FC<IssuesNavigatorViewProps> = ({
       const col = KANBAN_COLUMNS.find((c) => c.id === s.column)?.title ?? s.column;
       return [
         getIssueKey(project.repoName, s.number),
-        `"${s.title.replace(/"/g, '""')}"`,
+        s.title,
         ISSUE_TYPE_LABELS[s.issueType ?? 'story'],
         col,
         PRIORITY_LABELS[s.priority ?? 'medium'],
@@ -220,15 +221,19 @@ export const IssuesNavigatorView: React.FC<IssuesNavigatorViewProps> = ({
         s.assignee ?? 'Unassigned',
         s.version ?? '',
         s.flagged ? 'Yes' : 'No',
-      ].join(',');
+      ]
+        .map(neutralizeCsvCell)
+        .join(',');
     });
-    const csv = [header.join(','), ...rows].join('\n');
+    const csv = [header.map(neutralizeCsvCell).join(','), ...rows].join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${project.repoName}-issues.csv`;
+    a.download = `${sanitizeFilename(project.repoName, 'project')}-issues.csv`;
+    document.body.appendChild(a);
     a.click();
+    document.body.removeChild(a);
     URL.revokeObjectURL(url);
     onNotify(`Exported ${filteredIssues.length} issues to CSV`);
   };

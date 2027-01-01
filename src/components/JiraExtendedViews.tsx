@@ -47,6 +47,7 @@ import {
   getIssueKey,
 } from './IssueMetaIcons';
 import { JiraWebhookSimulator } from './JiraWebhookSimulator';
+import { safeJsonParse } from '../utils/security';
 
 /* ----------------------------- 1. LIST VIEW ----------------------------- */
 export const JiraListView: React.FC<{
@@ -606,12 +607,12 @@ export const JiraCalendarView: React.FC<{
                   {cell.dayNum}
                 </span>
                 {isStart && (
-                  <span className="px-1 py-0.2 rounded bg-[#0052CC] text-white text-[9px] font-semibold">
+                  <span className="px-1 py-0.5 rounded bg-[#0052CC] text-white text-[9px] font-semibold">
                     Sprint start
                   </span>
                 )}
                 {isEnd && (
-                  <span className="px-1 py-0.2 rounded bg-emerald-600 text-white text-[9px] font-semibold">
+                  <span className="px-1 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-semibold">
                     Sprint end
                   </span>
                 )}
@@ -942,7 +943,10 @@ export const JiraAutomationView: React.FC<{
   const [rules, setRules] = useState<AutomationRule[]>(() => {
     try {
       const raw = localStorage.getItem('jira-automation-rules-v1');
-      return raw ? JSON.parse(raw) : DEFAULT_AUTOMATION_RULES;
+      const parsed = safeJsonParse<unknown>(raw, DEFAULT_AUTOMATION_RULES);
+      return Array.isArray(parsed)
+        ? (parsed as AutomationRule[])
+        : DEFAULT_AUTOMATION_RULES;
     } catch {
       return DEFAULT_AUTOMATION_RULES;
     }
@@ -1253,7 +1257,8 @@ export const JiraPeopleView: React.FC<{
   const [members, setMembers] = useState<TeamMember[]>(() => {
     try {
       const raw = localStorage.getItem('jira-team-members-v1');
-      return raw ? JSON.parse(raw) : defaultMembers;
+      const parsed = safeJsonParse<unknown>(raw, defaultMembers);
+      return Array.isArray(parsed) ? (parsed as TeamMember[]) : defaultMembers;
     } catch {
       return defaultMembers;
     }
@@ -1462,7 +1467,8 @@ export const JiraAppsView: React.FC<{
   const [apps, setApps] = useState<AppIntegration[]>(() => {
     try {
       const raw = localStorage.getItem('jira-connected-apps-v1');
-      return raw ? JSON.parse(raw) : DEFAULT_APPS;
+      const parsed = safeJsonParse<unknown>(raw, DEFAULT_APPS);
+      return Array.isArray(parsed) ? (parsed as AppIntegration[]) : DEFAULT_APPS;
     } catch {
       return DEFAULT_APPS;
     }

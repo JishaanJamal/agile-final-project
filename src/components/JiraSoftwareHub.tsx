@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   Archive,
@@ -106,6 +106,7 @@ import { ReportsView } from './ReportsView';
 import { DiscoveryMode, RoadmapView } from './RoadmapView';
 import { SprintAnalyticsView } from './SprintAnalyticsView';
 import { SprintPlanningView } from './SprintPlanningView';
+import { safeJsonParse, sanitizePlainText } from '../utils/security';
 
 export type JiraSectionId =
   | 'summary'
@@ -352,11 +353,23 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
   >(() => {
     try {
       const raw = localStorage.getItem('jira-hub-custom-views-v1');
-      return raw ? JSON.parse(raw) : [];
+      const parsed = safeJsonParse<unknown>(raw, []);
+      return Array.isArray(parsed)
+        ? (parsed as { id: string; name: string; target: DiscoveryMode }[])
+        : [];
     } catch {
       return [];
     }
   });
+  const searchBlurTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (searchBlurTimerRef.current !== null) {
+        window.clearTimeout(searchBlurTimerRef.current);
+      }
+    };
+  }, []);
 
   const openDiscoveryView = (mode: DiscoveryMode) => {
     setDiscoveryMode(mode);
@@ -755,8 +768,22 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
               <input
                 type="text"
                 value={globalSearch}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() => setTimeout(() => setSearchFocused(false), 180)}
+                onFocus={() => {
+                  if (searchBlurTimerRef.current !== null) {
+                    window.clearTimeout(searchBlurTimerRef.current);
+                    searchBlurTimerRef.current = null;
+                  }
+                  setSearchFocused(true);
+                }}
+                onBlur={() => {
+                  if (searchBlurTimerRef.current !== null) {
+                    window.clearTimeout(searchBlurTimerRef.current);
+                  }
+                  searchBlurTimerRef.current = window.setTimeout(() => {
+                    setSearchFocused(false);
+                    searchBlurTimerRef.current = null;
+                  }, 180);
+                }}
                 onChange={(e) => setGlobalSearch(e.target.value)}
                 placeholder="Search"
                 className="w-full pl-7 pr-6 py-1 text-xs bg-slate-50 border border-slate-200 rounded focus:bg-white focus:outline-none focus:border-[#0052CC]"
@@ -1569,13 +1596,14 @@ export const JiraSoftwareHub: React.FC<JiraSoftwareHubProps> = (props) => {
                   if (!feedbackText.trim()) return;
                   try {
                     const raw = localStorage.getItem('jira-discovery-feedback-v1');
-                    const prev = raw ? JSON.parse(raw) : [];
+                    const parsed = safeJsonParse<unknown>(raw, []);
+                    const prev = Array.isArray(parsed) ? parsed : [];
                     localStorage.setItem(
                       'jira-discovery-feedback-v1',
                       JSON.stringify([
                         {
                           id: `fb-${Date.now()}`,
-                          text: feedbackText.trim(),
+                          text: sanitizePlainText(feedbackText.trim(), 1000),
                           createdAt: new Date().toISOString(),
                         },
                         ...prev,

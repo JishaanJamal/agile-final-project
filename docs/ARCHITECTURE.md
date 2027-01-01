@@ -50,6 +50,7 @@
 │   │   ├── rubricAudit.ts            # 9-task submission auditor & computeBurndownSeries()
 │   │   └── exportScreenshots.ts      # High-res PNG/JPEG board & burndown exporter
 │   └── components/
+│       ├── ErrorBoundary.tsx         # Root React error boundary with safe recovery UI
 │       ├── KanbanBoard.tsx           # 5-column board with spring drag-and-drop & header countdown
 │       ├── SprintCountdownWidget.tsx # Live 1s ticking sprint timer (Day Pace & End Date modes)
 │       ├── SprintVelocityChart.tsx   # Unified Committed vs Completed velocity chart (Analytics, Burndown & Reports)

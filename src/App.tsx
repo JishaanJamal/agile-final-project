@@ -111,6 +111,7 @@ import {
   printFullProjectReport,
 } from './utils/projectExport';
 import { auditProjectRubric } from './utils/rubricAudit';
+import { safeJsonParse } from './utils/security';
 
 const STORAGE_KEY = 'agile-kanban-submission-studio-v1';
 
@@ -118,8 +119,8 @@ function loadInitialProject(): ProjectState {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultProjectState();
-    const parsed = JSON.parse(raw) as ProjectState;
-    if (!parsed || !Array.isArray(parsed.stories) || !parsed.sprint) {
+    const parsed = safeJsonParse<ProjectState | null>(raw, null);
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.stories) || !parsed.sprint) {
       return createDefaultProjectState();
     }
     const isOldDefault =
@@ -1509,7 +1510,7 @@ export default function App() {
               >
                 <Search className="w-3.5 h-3.5" />
                 <span>Quick jump</span>
-                <kbd className="font-mono text-[10px] px-1 py-0.2 rounded border border-slate-200 bg-white">
+                <kbd className="font-mono text-[10px] px-1 py-0.5 rounded border border-slate-200 bg-white">
                   ⌘K
                 </kbd>
               </button>

@@ -240,7 +240,8 @@ export function downloadProjectJson(project: ProjectState) {
   let automationRules: unknown[] = [];
   try {
     const raw = localStorage.getItem('jira-automation-rules-v1');
-    if (raw) automationRules = JSON.parse(raw);
+    const parsed = safeJsonParse<unknown>(raw, []);
+    automationRules = Array.isArray(parsed) ? parsed : [];
   } catch {
     automationRules = [];
   }

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -139,12 +139,23 @@ export const JiraWebhookSimulator: React.FC<{
   project: ProjectState;
   onNotify: (msg: string) => void;
 }> = ({ project, onNotify }) => {
-  const [endpoints, setEndpoints] = useState<WebhookEndpoint[]>(() =>
-    safeJsonParse(localStorage.getItem(ENDPOINTS_KEY), DEFAULT_ENDPOINTS)
-  );
-  const [logs, setLogs] = useState<DeliveryLogEntry[]>(() =>
-    safeJsonParse(localStorage.getItem(LOGS_KEY), [])
-  );
+  const [endpoints, setEndpoints] = useState<WebhookEndpoint[]>(() => {
+    const parsed = safeJsonParse<unknown>(localStorage.getItem(ENDPOINTS_KEY), DEFAULT_ENDPOINTS);
+    return Array.isArray(parsed) ? (parsed as WebhookEndpoint[]) : DEFAULT_ENDPOINTS;
+  });
+  const [logs, setLogs] = useState<DeliveryLogEntry[]>(() => {
+    const parsed = safeJsonParse<unknown>(localStorage.getItem(LOGS_KEY), []);
+    return Array.isArray(parsed) ? (parsed as DeliveryLogEntry[]) : [];
+  });
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   // Add endpoint form
   const [adding, setAdding] = useState(false);
@@ -315,7 +326,13 @@ export const JiraWebhookSimulator: React.FC<{
       await navigator.clipboard.writeText(payloadJson);
       setCopiedPayload(true);
       onNotify('Copied simulated webhook payload');
-      setTimeout(() => setCopiedPayload(false), 1600);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedPayload(false);
+        copyTimerRef.current = null;
+      }, 1600);
     } catch {
       onNotify('Copy payload manually');
     }

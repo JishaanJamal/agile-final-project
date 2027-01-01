@@ -206,6 +206,7 @@ export const DailyStandupTimer: React.FC<DailyStandupTimerProps> = ({
 
   const audioCtxRef = useRef<AudioContext | null>(null);
   const spinTimerRef = useRef<number | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
   const warnedOneMinRef = useRef(false);
   const warnedFinishRef = useRef(false);
   const warnedSpeakerRef = useRef(false);
@@ -221,6 +222,7 @@ export const DailyStandupTimer: React.FC<DailyStandupTimerProps> = ({
   useEffect(() => {
     return () => {
       if (spinTimerRef.current) window.clearInterval(spinTimerRef.current);
+      if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current);
       if (audioCtxRef.current) {
         void audioCtxRef.current.close().catch(() => {});
       }
@@ -458,7 +460,13 @@ export const DailyStandupTimer: React.FC<DailyStandupTimerProps> = ({
     try {
       await navigator.clipboard.writeText(text);
       setCopiedNotes(true);
-      window.setTimeout(() => setCopiedNotes(false), 1800);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedNotes(false);
+        copyTimerRef.current = null;
+      }, 1800);
     } catch {
       // ignore clipboard errors
     }

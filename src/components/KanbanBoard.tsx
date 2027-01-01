@@ -1831,7 +1831,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                     animate={{ opacity: 1, y: 0, scale: 1 }}
                                     exit={{ opacity: 0, y: -10, scale: 0.85 }}
                                     transition={DROP_PLACEHOLDER_SPRING}
-                                    className="inline-flex items-center px-1.5 py-0.2 rounded-full text-[9.5px] font-mono font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0"
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-mono font-bold bg-emerald-500/15 text-emerald-700 border border-emerald-500/30 shrink-0"
                                   >
                                     {colDeltaBadge.text}
                                   </motion.span>
@@ -1880,7 +1880,7 @@ export const KanbanBoard: React.FC<KanbanBoardProps> = ({
                                     setWipDraft(String(wipLimit));
                                   }}
                                   title="Click to edit WIP limit"
-                                  className={`ml-0.5 inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded font-mono text-[10px] font-semibold border transition-colors ${
+                                  className={`ml-0.5 inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold border transition-colors ${
                                     isOverWip
                                       ? 'bg-rose-600 text-white border-rose-600'
                                       : isAtWip

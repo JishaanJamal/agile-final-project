@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -34,12 +34,14 @@ import { ProjectState } from '../types/agile';
 import {
   isAdminSessionActive,
   lockAdminSession,
+  safeJsonParse,
+  sanitizeFilename,
   unlockAdminSession,
 } from '../utils/security';
 
 const DOCS_STORAGE_KEY = 'agile-admin-markdown-docs-v1';
 const DOCS_VERSION_KEY = 'agile-admin-markdown-docs-version';
-const DOCS_BUNDLE_VERSION = '2026-12-31-test-coverage-enhancements';
+const DOCS_BUNDLE_VERSION = '2027-01-01-production-audit-fixes';
 
 function loadDocs(): MarkdownDocRecord[] {
   try {
@@ -49,7 +51,7 @@ function loadDocs(): MarkdownDocRecord[] {
       localStorage.setItem(DOCS_VERSION_KEY, DOCS_BUNDLE_VERSION);
       return DEFAULT_MARKDOWN_DOCS.map((d) => ({ ...d }));
     }
-    const parsed = JSON.parse(raw) as MarkdownDocRecord[];
+    const parsed = safeJsonParse<unknown>(raw, []);
     if (!Array.isArray(parsed) || parsed.length === 0) {
       localStorage.setItem(DOCS_VERSION_KEY, DOCS_BUNDLE_VERSION);
       return DEFAULT_MARKDOWN_DOCS.map((d) => ({ ...d }));
@@ -64,7 +66,7 @@ function loadDocs(): MarkdownDocRecord[] {
       localStorage.setItem(DOCS_VERSION_KEY, DOCS_BUNDLE_VERSION);
       return merged;
     }
-    return parsed;
+    return parsed as MarkdownDocRecord[];
   } catch {
     return DEFAULT_MARKDOWN_DOCS.map((d) => ({ ...d }));
   }
@@ -75,7 +77,7 @@ function downloadTextFile(content: string, filename: string, mime: string) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = filename;
+  a.download = sanitizeFilename(filename, 'document.md');
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
@@ -392,6 +394,15 @@ export const AdminDocsVaultView: React.FC<AdminDocsVaultViewProps> = ({
   const [newPath, setNewPath] = useState('docs/NEW_GUIDE.md');
   const [newTitle, setNewTitle] = useState('');
   const [newCategory, setNewCategory] = useState<MarkdownDocCategory>('Docs');
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const persistDocs = (next: MarkdownDocRecord[]) => {
     setDocs(next);
@@ -526,7 +537,13 @@ export const AdminDocsVaultView: React.FC<AdminDocsVaultViewProps> = ({
       await navigator.clipboard.writeText(text);
       setCopiedKey(key);
       onNotify('Copied command to clipboard');
-      setTimeout(() => setCopiedKey((c) => (c === key ? null : c)), 1800);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedKey((c) => (c === key ? null : c));
+        copyTimerRef.current = null;
+      }, 1800);
     } catch {
       onNotify('Select and copy the command manually');
     }

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -16,6 +16,7 @@ import {
 import { DEFAULT_USER_STORY_TEMPLATE } from '../data/defaultProject';
 import { ProjectState } from '../types/agile';
 import { validateUserStoryTemplate } from '../utils/rubricAudit';
+import { sanitizeExternalUrl } from '../utils/security';
 
 interface TemplateStudioProps {
   project: ProjectState;
@@ -74,17 +75,30 @@ export const TemplateStudio: React.FC<TemplateStudioProps> = ({
     [project.submittedRepoUrl]
   );
 
+  const copyTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    return () => {
+      copyTimersRef.current.forEach((id) => window.clearTimeout(id));
+      copyTimersRef.current = [];
+    };
+  }, []);
+
   const canonicalFileUrl = useMemo(() => {
-    const owner = parsedRepo?.owner || project.githubUsername;
-    const repo = parsedRepo?.repo || project.repoName || 'agile-final-project';
-    const branch = parsedRepo?.branch || 'main';
+    const owner = encodeURIComponent(parsedRepo?.owner || project.githubUsername);
+    const repo = encodeURIComponent(
+      parsedRepo?.repo || project.repoName || 'agile-final-project'
+    );
+    const branch = encodeURIComponent(parsedRepo?.branch || 'main');
     return `https://github.com/${owner}/${repo}/blob/${branch}/.github/ISSUE_TEMPLATE/user-story.md`;
   }, [parsedRepo, project.githubUsername, project.repoName]);
 
   const githubWebCreateUrl = useMemo(() => {
-    const owner = parsedRepo?.owner || project.githubUsername;
-    const repo = parsedRepo?.repo || project.repoName || 'agile-final-project';
-    const branch = parsedRepo?.branch || 'main';
+    const owner = encodeURIComponent(parsedRepo?.owner || project.githubUsername);
+    const repo = encodeURIComponent(
+      parsedRepo?.repo || project.repoName || 'agile-final-project'
+    );
+    const branch = encodeURIComponent(parsedRepo?.branch || 'main');
     return `https://github.com/${owner}/${repo}/new/${branch}?filename=.github/ISSUE_TEMPLATE/user-story.md`;
   }, [parsedRepo, project.githubUsername, project.repoName]);
 
@@ -112,7 +126,8 @@ git push origin main`;
     try {
       await navigator.clipboard.writeText(text);
       setter(true);
-      setTimeout(() => setter(false), 1800);
+      const timerId = window.setTimeout(() => setter(false), 1800);
+      copyTimersRef.current.push(timerId);
     } catch {
       // Clipboard blocked
     }
@@ -437,7 +452,7 @@ git push origin main`;
               </div>
               <div className="pl-6 flex flex-wrap items-center gap-3">
                 <a
-                  href={githubWebCreateUrl}
+                  href={sanitizeExternalUrl(githubWebCreateUrl)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-700 rounded hover:bg-blue-800"
@@ -447,7 +462,9 @@ git push origin main`;
                 </a>
                 {liveAudit.repoPublic === false && parsedRepo && (
                   <a
-                    href={`https://github.com/${parsedRepo.owner}/${parsedRepo.repo}/settings`}
+                    href={sanitizeExternalUrl(
+                      `https://github.com/${encodeURIComponent(parsedRepo.owner)}/${encodeURIComponent(parsedRepo.repo)}/settings`
+                    )}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-900 bg-white border border-red-300 rounded hover:bg-red-100"
@@ -509,7 +526,7 @@ git push origin main`;
               </span>
             </div>
             <a
-              href={githubWebCreateUrl}
+              href={sanitizeExternalUrl(githubWebCreateUrl)}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-200 rounded-md hover:bg-blue-100 whitespace-nowrap shrink-0"
@@ -532,11 +549,11 @@ git push origin main`;
               <span className="font-semibold text-slate-900">user-story.md</span>
             </div>
             <a
-              href={
+              href={sanitizeExternalUrl(
                 validation.hasValidGithubUrl
                   ? project.submittedRepoUrl
                   : canonicalFileUrl
-              }
+              )}
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 font-mono text-[11px] font-medium text-blue-700 hover:underline break-all"

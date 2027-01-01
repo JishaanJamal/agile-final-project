@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   Check,
@@ -15,6 +15,7 @@ import {
   TaskLens,
   WorkspaceView,
 } from '../types/agile';
+import { sanitizeExternalUrl } from '../utils/security';
 
 interface SubmissionAuditViewProps {
   project: ProjectState;
@@ -44,28 +45,44 @@ export const SubmissionAuditView: React.FC<SubmissionAuditViewProps> = ({
 }) => {
   const [exportFormat, setExportFormat] = useState<ExportFormat>('png');
   const [copiedTask3Url, setCopiedTask3Url] = useState(false);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const exportedCount = Object.keys(project.exportedProofs).length;
 
   const directUserStoryUrl = (() => {
     const raw = project.submittedRepoUrl.trim();
     if (/\/blob\/[^/]+\/\.github\/ISSUE_TEMPLATE\/user-story\.md$/i.test(raw)) {
-      return raw;
+      return sanitizeExternalUrl(raw);
     }
     const m = raw.match(
       /^https?:\/\/github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?(?:\/(?:blob|tree)\/([^/]+))?(?:\/.*)?$/i
     );
     if (m) {
-      return `https://github.com/${m[1]}/${m[2]}/blob/${m[3] || 'main'}/.github/ISSUE_TEMPLATE/user-story.md`;
+      return sanitizeExternalUrl(
+        `https://github.com/${encodeURIComponent(m[1])}/${encodeURIComponent(m[2])}/blob/${encodeURIComponent(m[3] || 'main')}/.github/ISSUE_TEMPLATE/user-story.md`
+      );
     }
-    return `https://github.com/${project.githubUsername}/${project.repoName}/blob/main/.github/ISSUE_TEMPLATE/user-story.md`;
+    return sanitizeExternalUrl(
+      `https://github.com/${encodeURIComponent(project.githubUsername)}/${encodeURIComponent(project.repoName)}/blob/main/.github/ISSUE_TEMPLATE/user-story.md`
+    );
   })();
 
   const handleCopyUrl = async () => {
     try {
       await navigator.clipboard.writeText(directUserStoryUrl);
       setCopiedTask3Url(true);
-      setTimeout(() => setCopiedTask3Url(false), 1800);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopiedTask3Url(false), 1800);
     } catch {
       // Clipboard blocked
     }
@@ -212,7 +229,7 @@ export const SubmissionAuditView: React.FC<SubmissionAuditViewProps> = ({
                       <td className="py-3.5 px-4 align-top">
                         {task.deliveryType === 'url' ? (
                           <a
-                            href={directUserStoryUrl}
+                            href={sanitizeExternalUrl(directUserStoryUrl)}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="font-mono text-[11px] text-blue-700 hover:underline break-all"

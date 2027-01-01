@@ -10,16 +10,18 @@
 | Control | Implementation |
 | :--- | :--- |
 | **HTTP / Meta Security Headers** | `Content-Security-Policy`, `Referrer-Policy`, and `X-Content-Type-Options: nosniff` meta tags in `index.html` |
-| **Prototype-Pollution Defense** | `stripDangerousKeys()` & `safeJsonParse()` strip `__proto__`, `constructor`, and `prototype` keys on every parsed JSON payload |
+| **Prototype-Pollution Defense** | `stripDangerousKeys()` & `safeJsonParse()` strip `__proto__`, `constructor`, and `prototype` keys across every `localStorage` reader (`App`, `AdminDocsVaultView`, `JiraExtendedViews`, `JiraSoftwareHub`, `JiraWebhookSimulator`, `RoadmapView`, `projectExport`) with runtime `Array.isArray()` shape guards |
 | **XSS & Safe Rendering** | Zero `dangerouslySetInnerHTML` / `innerHTML` / `eval`; Markdown vault renders strictly via pure React JSX |
-| **URL & Image Sanitization** | `sanitizeExternalUrl()` and `sanitizeImageUrl()` block `javascript:` and unsafe SVG data URIs |
+| **URL & Image Sanitization** | `sanitizeExternalUrl()` (plus `encodeURIComponent()` on GitHub repo path segments in `TemplateStudio` & `SubmissionAuditView`) and `sanitizeImageUrl()` block `javascript:` and unsafe SVG data URIs |
 | **Upload Validation** | `validateImageUpload()` restricts Admin avatar uploads to raster PNG/JPG/WebP/GIF images (max 5 MB) |
-| **Formula-Safe CSV Export & Import** | `neutralizeCsvCell()` blocks formula injection on export; `parseStoriesCsvImport()` strips formula guards, caps files at 2 MB / 200 rows, whitelists statuses/types/priorities, and logs audit events |
-| **Safe Filenames & Backups** | `sanitizeFilename()` cleans download names; JSON restore enforces a 5 MB cap and structural schema validation |
+| **Formula-Safe CSV Export & Import** | `neutralizeCsvCell()` blocks formula injection across all exports (including `IssuesNavigatorView` & `projectExport`); `parseStoriesCsvImport()` strips formula guards, caps files at 2 MB / 200 rows, whitelists statuses/types/priorities, and logs audit events |
+| **Safe Filenames & Backups** | `sanitizeFilename()` cleans download names (including `AdminDocsVaultView` & `IssuesNavigatorView`); JSON restore enforces a 5 MB cap and structural schema validation |
 | **Sandboxed Print Preview** | `printFullProjectReport()` renders HTML inside a sandboxed `<iframe>` (`allow-same-origin allow-modals`) with full entity escaping |
-| **Webhook SSRF Validation** | `JiraWebhookSimulator.tsx` validates HTTPS target formats and simulates `X-Hub-Signature-256` payloads locally |
+| **Runtime Error Boundary** | Root `ErrorBoundary` (`src/components/ErrorBoundary.tsx`) catches unexpected rendering errors with recovery controls and hides raw stack traces |
+| **Webhook URL Validation** | `JiraWebhookSimulator.tsx` validates HTTPS target formats and simulates `X-Hub-Signature-256` payloads locally |
 | **Admin Session Timeout** | 30-minute sliding idle-timeout helpers (`isAdminSessionActive`, `unlockAdminSession`, `lockAdminSession`) |
 | **Tamper-Evident Audit Log** | Client-side hash-chained log (`appendAuditEvent`, `verifyAuditChain`, `resetAuditLog`) records exports, PDF downloads, backup validations, and admin actions |
+| **Dependency Health** | `bun audit` verified **0 vulnerabilities** across 285 installed packages |
 
 ## DPDP Act 2023 & International Security Frameworks
 

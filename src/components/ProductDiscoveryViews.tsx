@@ -301,7 +301,7 @@ export const AllIdeasTableView: React.FC<AllIdeasTableProps> = ({
           <div className="inline-flex items-center gap-1 bg-slate-100 rounded-md px-2 py-1 text-xs">
             <span className="font-medium text-slate-600">Filter</span>
             {activeFilterCount > 0 && (
-              <span className="px-1.5 py-0.2 rounded bg-blue-700 text-white font-mono text-[10px]">
+              <span className="px-1.5 py-0.5 rounded bg-blue-700 text-white font-mono text-[10px]">
                 {activeFilterCount}
               </span>
             )}
@@ -364,7 +364,7 @@ export const AllIdeasTableView: React.FC<AllIdeasTableProps> = ({
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               Fields
-              <span className="px-1.5 py-0.2 rounded bg-blue-200/80 text-[10px] font-mono">
+              <span className="px-1.5 py-0.5 rounded bg-blue-200/80 text-[10px] font-mono">
                 {visibleFieldCount}
               </span>
             </button>

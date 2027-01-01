@@ -1213,7 +1213,7 @@ export const ConfluenceDashboard: React.FC<ConfluenceDashboardProps> = ({
                                       onToggleStamp(note.id, stamp);
                                     }}
                                     title={`${STAMP_META[stamp].label} (click to add)`}
-                                    className="inline-flex items-center gap-0.5 px-1 py-0.2 rounded-full bg-white/80 text-[9px] font-mono font-semibold text-slate-700 shadow-sm hover:bg-white"
+                                    className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded-full bg-white/80 text-[9px] font-mono font-semibold text-slate-700 shadow-sm hover:bg-white"
                                   >
                                     <span>{STAMP_META[stamp].emoji}</span>
                                     <span>{count}</span>

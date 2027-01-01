@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -238,6 +238,15 @@ export const TestCoverageWidget: React.FC<TestCoverageWidgetProps> = ({
     useState<TestSuiteMetric['category']>('Unit');
   const [hoveredRunId, setHoveredRunId] = useState<string | null>(null);
   const [runLoggedPulse, setRunLoggedPulse] = useState(false);
+  const runLoggedTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (runLoggedTimerRef.current !== null) {
+        window.clearTimeout(runLoggedTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     try {
@@ -330,7 +339,13 @@ export const TestCoverageWidget: React.FC<TestCoverageWidgetProps> = ({
       ],
     }));
     setRunLoggedPulse(true);
-    window.setTimeout(() => setRunLoggedPulse(false), 1400);
+    if (runLoggedTimerRef.current !== null) {
+      window.clearTimeout(runLoggedTimerRef.current);
+    }
+    runLoggedTimerRef.current = window.setTimeout(() => {
+      setRunLoggedPulse(false);
+      runLoggedTimerRef.current = null;
+    }, 1400);
   };
 
   const handleAddSuite = () => {
